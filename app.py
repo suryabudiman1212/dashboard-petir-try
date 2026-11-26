@@ -1528,12 +1528,12 @@ app.layout = html.Div([
                         ]),
                     ], style={"display": "flex", "alignItems": "center", "gap": "12px"}),
 
-                    # Basemap Switcher
+                    # Basemap Switcher (Google Maps Satellite default)
                     html.Div([
-                        html.Button("🌑 Dark", id="btn-basemap-dark", n_clicks=0, style=_basemap_btn_style(True)),
-                        html.Button("🛰️ Satelit", id="btn-basemap-sat", n_clicks=0, style=_basemap_btn_style(False)),
-                        html.Button("🏔️ Topo", id="btn-basemap-topo", n_clicks=0, style=_basemap_btn_style(False)),
-                        html.Button("🗺️ Terang", id="btn-basemap-osm", n_clicks=0, style=_basemap_btn_style(False)),
+                        html.Button("🛰️ Hybrid", id="btn-basemap-sat", n_clicks=0, style=_basemap_btn_style(True)),
+                        html.Button("🌍 Satelit", id="btn-basemap-osm", n_clicks=0, style=_basemap_btn_style(False)),
+                        html.Button("🏔️ Terrain", id="btn-basemap-topo", n_clicks=0, style=_basemap_btn_style(False)),
+                        html.Button("🗺️ Peta", id="btn-basemap-dark", n_clicks=0, style=_basemap_btn_style(False)),
                     ], style={"display": "flex", "gap": "6px", "flexWrap": "wrap"}),
                 ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center",
                           "marginBottom": "14px", "flexWrap": "wrap", "gap": "10px"}),
@@ -1557,8 +1557,8 @@ app.layout = html.Div([
                     dl.Map([
                         dl.TileLayer(
                             id="basemap-tile",
-                            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-                            attribution="© OpenStreetMap Contributors",
+                            url="https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
+                            attribution="© Google Maps Satellite",
                         ),
                         dl.LayerGroup(id="layer-slope"),
                         dl.LayerGroup(id="layer-longsor"),
@@ -1569,10 +1569,10 @@ app.layout = html.Div([
                             center=[LAT, LON],
                             radius=280,
                             color="#38bdf8",
-                            weight=1.2,
+                            weight=1.5,
                             dashArray="4 4",
                             fillColor="#38bdf8",
-                            fillOpacity=0.10,
+                            fillOpacity=0.12,
                         ),
                         dl.CircleMarker(
                             center=[LAT, LON],
@@ -1614,7 +1614,7 @@ app.layout = html.Div([
                         html.Div([
                             html.Span([html.Span("▢", style={"color": "#ef4444", "marginRight": "3px", "fontWeight": "700"}), "Longsor"], style={"fontSize": "10px", "color": "#94a3b8"}),
                             html.Span([html.Span("▢", style={"color": "#3b82f6", "marginRight": "3px", "fontWeight": "700"}), "Banjir"], style={"fontSize": "10px", "color": "#94a3b8"}),
-                            html.Span([html.Span("━", style={"color": "#fbbf24", "marginRight": "3px", "fontWeight": "700"}), "Batas Desa"], style={"fontSize": "10px", "color": "#94a3b8"}),
+                            html.Span([html.Span("━", style={"color": "#facc15", "marginRight": "3px", "fontWeight": "700"}), "Batas Desa"], style={"fontSize": "10px", "color": "#94a3b8"}),
                         ], style={"display": "flex", "gap": "8px", "flexWrap": "wrap"}),
                     ], className="map-legend-overlay", style={
                         "position": "absolute", "bottom": "10px", "left": "10px", "zIndex": "450",
@@ -1623,7 +1623,7 @@ app.layout = html.Div([
                         "padding": "7px 10px", "pointerEvents": "none", "maxWidth": "310px",
                         "boxShadow": "0 8px 20px rgba(0, 0, 0, 0.45)",
                     }),
-                ], id="map-wrapper", className="map-wrapper map-dark-tiles"),
+                ], id="map-wrapper", className="map-wrapper"),
 
             ], className="glass-panel responsive-panel",
                style={"padding": "24px", "flex": "1", "minWidth": "380px",
@@ -2634,28 +2634,28 @@ def load_map_data(_):
 
 # ─── CALLBACK: GANTI BASEMAP PETA ─────────────────────────────────────────────
 BASEMAP_CONFIG = {
-    "btn-basemap-dark": {
-        "key": "dark",
-        "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-        "attribution": "© OpenStreetMap Contributors",
-        "wrapper_class": "map-wrapper map-dark-tiles",
-    },
     "btn-basemap-sat": {
-        "key": "sat",
-        "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{x}/{y}",
-        "attribution": "© Esri, Maxar, Earthstar Geographics",
-        "wrapper_class": "map-wrapper",
-    },
-    "btn-basemap-topo": {
-        "key": "topo",
-        "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{x}/{y}",
-        "attribution": "© Esri, HERE, Garmin, OpenStreetMap",
+        "key": "hybrid",
+        "url": "https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
+        "attribution": "© Google Maps Satellite",
         "wrapper_class": "map-wrapper",
     },
     "btn-basemap-osm": {
-        "key": "osm",
-        "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-        "attribution": "© OpenStreetMap Contributors",
+        "key": "sat",
+        "url": "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
+        "attribution": "© Google Maps Satellite",
+        "wrapper_class": "map-wrapper",
+    },
+    "btn-basemap-topo": {
+        "key": "terrain",
+        "url": "https://mt1.google.com/vt/lyrs=p&x={x}&y={y}&z={z}",
+        "attribution": "© Google Maps Terrain",
+        "wrapper_class": "map-wrapper",
+    },
+    "btn-basemap-dark": {
+        "key": "roadmap",
+        "url": "https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}",
+        "attribution": "© Google Maps",
         "wrapper_class": "map-wrapper",
     },
 }
@@ -2676,8 +2676,8 @@ BASEMAP_CONFIG = {
 )
 def switch_basemap(n_dark, n_sat, n_topo, n_osm):
     ctx = callback_context
-    triggered = ctx.triggered[0]["prop_id"].split(".")[0] if ctx.triggered else "btn-basemap-dark"
-    cfg = BASEMAP_CONFIG.get(triggered, BASEMAP_CONFIG["btn-basemap-dark"])
+    triggered = ctx.triggered[0]["prop_id"].split(".")[0] if ctx.triggered else "btn-basemap-sat"
+    cfg = BASEMAP_CONFIG.get(triggered, BASEMAP_CONFIG["btn-basemap-sat"])
     return (
         cfg["url"],
         cfg["attribution"],
@@ -2720,10 +2720,10 @@ def render_batas_desa(n_desa):
                 data=feature,
                 id="geojson-desa-petir",
                 style={
-                    "color":       "#fbbf24",
-                    "weight":      2.5,
-                    "fillColor":   "#f59e0b",
-                    "fillOpacity": 0.08,
+                    "color":       "#facc15",
+                    "weight":      3,
+                    "fillColor":   "#facc15",
+                    "fillOpacity": 0.05,
                     "dashArray":   "6 4",
                 },
                 children=[
@@ -2808,9 +2808,9 @@ def toggle_slope(n):
                 data=feature,
                 style={
                     "color":       cfg["color"],
-                    "weight":      0.7,
+                    "weight":      0.8,
                     "fillColor":   cfg["fill"],
-                    "fillOpacity": 0.42,
+                    "fillOpacity": 0.34,
                 },
                 children=[
                     dl.Tooltip(html.Div([
