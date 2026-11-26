@@ -915,14 +915,14 @@ hazard_zones = [
 app = dash.Dash(
     __name__,
     external_stylesheets=[
-        "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap",
+        "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap",
         "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css",
     ],
     meta_tags=[{"name": "viewport", "content": "width=device-width, initial-scale=1"}],
     title="Dashboard Hidrometeorologi – Desa Petir",
 )
 
-# ─── RESPONSIVE CSS ────────────────────────────────────────────────────────────
+# ─── RESPONSIVE & DARK THEME CSS ──────────────────────────────────────────────
 app.index_string = '''
 <!DOCTYPE html>
 <html>
@@ -932,11 +932,188 @@ app.index_string = '''
     {%favicon%}
     {%css%}
     <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: #020617;
+            color: #e2e8f0;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #020617; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+        /* ── Glass Panels & Metric Tiles ───────────────────── */
+        .glass-panel {
+            background: linear-gradient(145deg, rgba(15, 23, 42, 0.72), rgba(9, 14, 28, 0.86));
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(148, 163, 184, 0.12);
+            border-radius: 20px;
+            box-shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            transition: border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        .glass-panel:hover {
+            border-color: rgba(56, 189, 248, 0.2);
+        }
+        .metric-tile {
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px solid rgba(148, 163, 184, 0.1);
+            border-radius: 14px;
+            padding: 13px 15px;
+            transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+        }
+        .metric-tile:hover {
+            transform: translateY(-2px);
+            border-color: rgba(56, 189, 248, 0.28);
+            background: rgba(30, 41, 59, 0.55);
+        }
+        .stat-card-hover {
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .stat-card-hover:hover {
+            transform: translateY(-2px);
+        }
+        .live-dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 8px #22c55e;
+            animation: pulseDot 2s infinite;
+        }
+        @keyframes pulseDot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.45; transform: scale(0.85); }
+        }
+
+        /* ── Dark Dash Dropdown & RangeSlider ─────────────── */
+        .Select-control {
+            background-color: rgba(15, 23, 42, 0.85) !important;
+            border: 1px solid rgba(148, 163, 184, 0.22) !important;
+            border-radius: 10px !important;
+            color: #f1f5f9 !important;
+            min-height: 36px !important;
+        }
+        .Select-value-label, .Select-placeholder {
+            color: #e2e8f0 !important;
+            line-height: 34px !important;
+        }
+        .Select-input > input { color: #f1f5f9 !important; }
+        .Select-arrow { border-top-color: #94a3b8 !important; }
+        .Select-menu-outer {
+            background-color: #0f172a !important;
+            border: 1px solid rgba(148, 163, 184, 0.25) !important;
+            border-radius: 10px !important;
+            margin-top: 4px !important;
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65) !important;
+            z-index: 9999 !important;
+        }
+        .VirtualizedSelectOption {
+            background-color: #0f172a !important;
+            color: #cbd5e1 !important;
+            font-size: 12.5px !important;
+        }
+        .VirtualizedSelectFocusedOption {
+            background-color: rgba(56, 189, 248, 0.16) !important;
+            color: #38bdf8 !important;
+        }
+        .rc-slider-rail { background-color: rgba(51, 65, 85, 0.7) !important; height: 5px !important; }
+        .rc-slider-track { background: linear-gradient(90deg, #0ea5e9, #38bdf8) !important; height: 5px !important; }
+        .rc-slider-handle {
+            border: 2px solid #38bdf8 !important;
+            background-color: #0f172a !important;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.55) !important;
+            width: 15px !important;
+            height: 15px !important;
+            margin-top: -5px !important;
+        }
+        .rc-slider-dot { background-color: #334155 !important; border-color: #475569 !important; }
+        .rc-slider-dot-active { border-color: #38bdf8 !important; }
+        .rc-slider-mark-text { color: #64748b !important; font-size: 11px !important; }
+        .rc-slider-mark-text-active { color: #cbd5e1 !important; }
+
+        /* ── Leaflet Dark Map & Controls ───────────────────── */
+        .map-wrapper {
+            position: relative;
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03), 0 12px 30px rgba(0, 0, 0, 0.4);
+            background: #080d1a;
+        }
+        .map-dark-tiles .leaflet-tile-pane {
+            filter: invert(100%) hue-rotate(180deg) brightness(93%) contrast(92%) saturate(65%);
+        }
+        .leaflet-container {
+            background: #080d1a !important;
+            font-family: 'Plus Jakarta Sans', sans-serif !important;
+        }
+        .leaflet-control-zoom {
+            border: 1px solid rgba(148, 163, 184, 0.2) !important;
+            border-radius: 10px !important;
+            overflow: hidden;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45) !important;
+        }
+        .leaflet-control-zoom a {
+            background: rgba(15, 23, 42, 0.88) !important;
+            backdrop-filter: blur(8px);
+            color: #e2e8f0 !important;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.15) !important;
+            width: 30px !important;
+            height: 30px !important;
+            line-height: 30px !important;
+            font-size: 15px !important;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        .leaflet-control-zoom a:hover {
+            background: rgba(30, 41, 59, 0.96) !important;
+            color: #38bdf8 !important;
+        }
+        .leaflet-control-attribution {
+            background: rgba(15, 23, 42, 0.78) !important;
+            backdrop-filter: blur(6px);
+            color: #94a3b8 !important;
+            font-size: 10px !important;
+            padding: 2px 8px !important;
+            border-top-left-radius: 8px !important;
+        }
+        .leaflet-control-attribution a {
+            color: #38bdf8 !important;
+        }
+        .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+            background: rgba(15, 23, 42, 0.96) !important;
+            color: #f1f5f9 !important;
+            border: 1px solid rgba(148, 163, 184, 0.22) !important;
+            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6) !important;
+        }
+        .leaflet-popup-content-wrapper { border-radius: 12px !important; }
+        .leaflet-popup-close-button { color: #94a3b8 !important; }
+        .leaflet-popup-close-button:hover { color: #f8fafc !important; }
+        .leaflet-tooltip {
+            background: rgba(15, 23, 42, 0.94) !important;
+            color: #f1f5f9 !important;
+            border: 1px solid rgba(148, 163, 184, 0.25) !important;
+            border-radius: 10px !important;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5) !important;
+            padding: 8px 11px !important;
+        }
+        .leaflet-tooltip-top:before { border-top-color: rgba(15, 23, 42, 0.94) !important; }
+        .leaflet-tooltip-bottom:before { border-bottom-color: rgba(15, 23, 42, 0.94) !important; }
+        .leaflet-tooltip-left:before { border-left-color: rgba(15, 23, 42, 0.94) !important; }
+        .leaflet-tooltip-right:before { border-right-color: rgba(15, 23, 42, 0.94) !important; }
+
         /* ── Mobile (< 768px) ─────────────────────────────── */
         @media (max-width: 767px) {
             .responsive-grid-4 {
                 grid-template-columns: repeat(2, 1fr) !important;
-                gap: 12px !important;
+                gap: 10px !important;
+            }
+            .responsive-grid-3 {
+                grid-template-columns: 1fr !important;
             }
             .responsive-flex-row {
                 flex-direction: column !important;
@@ -945,6 +1122,7 @@ app.index_string = '''
                 min-width: unset !important;
                 flex: unset !important;
                 width: 100% !important;
+                padding: 20px !important;
             }
             .responsive-header {
                 flex-direction: column !important;
@@ -960,6 +1138,9 @@ app.index_string = '''
             .metric-value {
                 font-size: 22px !important;
             }
+            .map-legend-overlay {
+                display: none !important;
+            }
         }
         /* ── Tablet (768px - 1024px) ──────────────────────── */
         @media (min-width: 768px) and (max-width: 1024px) {
@@ -969,10 +1150,6 @@ app.index_string = '''
             .responsive-panel {
                 min-width: 280px !important;
             }
-        }
-        /* ── Smooth transitions ───────────────────────────── */
-        .responsive-panel, .responsive-grid-4, .responsive-flex-row {
-            transition: all 0.3s ease;
         }
     </style>
 </head>
@@ -1008,6 +1185,64 @@ def metric_card(icon, label, value_id, unit, color="#2196F3"):
         "minWidth": "140px",
         "boxShadow": f"0 4px 20px {color}22",
     })
+
+# ─── LAYER & BASEMAP BUTTON STYLES ─────────────────────────────────────────────
+def _layer_btn_style(color, active=True):
+    if active:
+        return {
+            "background": f"{color}24",
+            "color": "#f8fafc",
+            "border": f"1px solid {color}99",
+            "borderRadius": "999px",
+            "padding": "5px 12px",
+            "cursor": "pointer",
+            "fontSize": "11.5px",
+            "fontWeight": "600",
+            "display": "inline-flex",
+            "alignItems": "center",
+            "gap": "6px",
+            "boxShadow": f"0 2px 10px {color}22",
+            "transition": "all 0.2s ease",
+        }
+    return {
+        "background": "rgba(15, 23, 42, 0.65)",
+        "color": "#64748b",
+        "border": "1px solid rgba(148, 163, 184, 0.16)",
+        "borderRadius": "999px",
+        "padding": "5px 12px",
+        "cursor": "pointer",
+        "fontSize": "11.5px",
+        "fontWeight": "500",
+        "display": "inline-flex",
+        "alignItems": "center",
+        "gap": "6px",
+        "transition": "all 0.2s ease",
+    }
+
+def _basemap_btn_style(active=False):
+    if active:
+        return {
+            "background": "rgba(56, 189, 248, 0.2)",
+            "color": "#38bdf8",
+            "border": "1px solid rgba(56, 189, 248, 0.55)",
+            "borderRadius": "8px",
+            "padding": "4px 10px",
+            "cursor": "pointer",
+            "fontSize": "11px",
+            "fontWeight": "700",
+            "transition": "all 0.18s ease",
+        }
+    return {
+        "background": "rgba(15, 23, 42, 0.65)",
+        "color": "#94a3b8",
+        "border": "1px solid rgba(148, 163, 184, 0.15)",
+        "borderRadius": "8px",
+        "padding": "4px 10px",
+        "cursor": "pointer",
+        "fontSize": "11px",
+        "fontWeight": "500",
+        "transition": "all 0.18s ease",
+    }
 
 # ─── LAYOUT ────────────────────────────────────────────────────────────────────
 app.layout = html.Div([
@@ -1046,17 +1281,40 @@ app.layout = html.Div([
     html.Div([
         html.Div([
             html.Div([
-                html.I(className="fa fa-cloud-rain", style={"fontSize": "32px", "color": "#f8fafc"}),
+                html.Div(
+                    html.I(className="fa fa-cloud-showers-heavy", style={"fontSize": "22px", "color": "#38bdf8"}),
+                    style={
+                        "width": "46px", "height": "46px", "borderRadius": "14px",
+                        "background": "linear-gradient(135deg, rgba(56,189,248,0.22), rgba(59,130,246,0.12))",
+                        "border": "1px solid rgba(56,189,248,0.32)",
+                        "display": "flex", "alignItems": "center", "justifyContent": "center",
+                        "boxShadow": "0 8px 20px rgba(14,165,233,0.18)",
+                        "flexShrink": "0",
+                    }
+                ),
                 html.Div([
-                    html.H1("Dashboard Informasi Cuaca",
-                            style={"margin": "0", "fontSize": "22px", "fontWeight": "700", "color": "#f1f5f9"}),
-                    html.P(f"📍 {LOCATION_NAME}",
-                           style={"margin": "0", "fontSize": "13px", "color": "#64748b"}),
+                    html.Div([
+                        html.H1("Dashboard Informasi Cuaca",
+                                style={"margin": "0", "fontSize": "21px", "fontWeight": "800",
+                                       "color": "#f8fafc", "letterSpacing": "-0.02em"}),
+                        html.Span([
+                            html.Span(className="live-dot", style={"marginRight": "6px"}),
+                            "LIVE",
+                        ], style={
+                            "display": "inline-flex", "alignItems": "center",
+                            "fontSize": "10px", "fontWeight": "700", "letterSpacing": "0.08em",
+                            "color": "#4ade80", "background": "rgba(34,197,94,0.12)",
+                            "border": "1px solid rgba(34,197,94,0.3)", "borderRadius": "999px",
+                            "padding": "2px 9px",
+                        }),
+                    ], style={"display": "flex", "alignItems": "center", "gap": "10px", "flexWrap": "wrap"}),
+                    html.P(f"📍 {LOCATION_NAME} · Kode Wilayah 32.01.30.2005 · {LAT:.4f}°, {LON:.4f}°",
+                           style={"margin": "4px 0 0", "fontSize": "12px", "color": "#94a3b8"}),
                 ]),
-            ], style={"display": "flex", "alignItems": "center", "gap": "24px"}),
+            ], style={"display": "flex", "alignItems": "center", "gap": "16px"}),
             html.Div([
                 html.Div(id="header-datetime",
-                         style={"fontSize": "14px", "color": "#64748b", "textAlign": "right"}),
+                         style={"fontSize": "14px", "color": "#94a3b8", "textAlign": "right"}),
                 html.Div(id="alert-badge",
                          style={"marginTop": "4px", "textAlign": "right"}),
             ]),
@@ -1064,10 +1322,14 @@ app.layout = html.Div([
            style={"display": "flex", "justifyContent": "space-between", "alignItems": "center",
                   "maxWidth": "1600px", "margin": "0 auto"}),
     ], style={
-        "background": "rgba(15, 23, 42, 0.8)", "backdropFilter": "blur(16px)",
-        "padding": "16px 24px",
-        "borderBottom": "1px solid rgba(255, 255, 255, 0.05)",
-        "boxShadow": "0 4px 20px rgba(0,0,0,0.4)",
+        "background": "rgba(6, 11, 25, 0.85)",
+        "backdropFilter": "blur(18px)",
+        "padding": "14px 24px",
+        "borderBottom": "1px solid rgba(148, 163, 184, 0.1)",
+        "boxShadow": "0 8px 30px rgba(0,0,0,0.45)",
+        "position": "sticky",
+        "top": "0",
+        "zIndex": "1000",
     }),
 
     # ── BANNER PERINGATAN BMKG CAP ────────────────────────────────────────────
@@ -1075,8 +1337,6 @@ app.layout = html.Div([
 
     # ── MAIN CONTENT ───────────────────────────────────────────────────────────
     html.Div([
-
-        # ── SUMBER DATA & COPYRIGHT ────────────────────────────────────────────
 
         # (Dipindahkan ke footer / disembunyikan agar layout lebih bersih)
         html.Div([
@@ -1086,159 +1346,316 @@ app.layout = html.Div([
             html.Div(id="cw-soil"), html.Div(id="cw-updated")
         ], style={"display": "none"}),
 
-        # ── ROW 1: CUACA TERPADU & PETA (Kini Berdampingan) ────────────────────
+        # ── ROW 1: CUACA TERPADU & PETA (Berdampingan) ────────────────────────
         html.Div([
             # Panel Kiri: Cuaca Terpadu Lengkap
             html.Div([
                 html.Div([
-                    html.Span("🔀 Cuaca Terpadu", style={"fontSize":"18px","fontWeight":"700","color":"#f8fafc"}),
-                    html.Span(" (BMKG, OWM, Open-Meteo, Tomorrow.io)", style={"fontSize":"12px","color":"#94a3b8"}),
-                    html.Div(id="fusion-sources-badge", style={"marginLeft":"auto"}),
-                ], style={"display":"flex","alignItems":"center","marginBottom":"24px","flexWrap":"wrap"}),
+                    html.Div([
+                        html.Div(
+                            "🔀",
+                            style={
+                                "width": "34px", "height": "34px", "borderRadius": "10px",
+                                "background": "rgba(56,189,248,0.14)",
+                                "border": "1px solid rgba(56,189,248,0.28)",
+                                "display": "flex", "alignItems": "center", "justifyContent": "center",
+                                "fontSize": "16px",
+                            }
+                        ),
+                        html.Div([
+                            html.Div("Cuaca Terpadu", style={"fontSize": "16px", "fontWeight": "700", "color": "#f8fafc"}),
+                            html.Div("BMKG · OWM · Open-Meteo · Tomorrow.io",
+                                     style={"fontSize": "11.5px", "color": "#64748b", "marginTop": "1px"}),
+                        ]),
+                    ], style={"display": "flex", "alignItems": "center", "gap": "12px"}),
+                    html.Div(id="fusion-sources-badge", style={"marginLeft": "auto"}),
+                ], style={"display": "flex", "alignItems": "center", "justifyContent": "space-between",
+                          "marginBottom": "20px", "flexWrap": "wrap", "gap": "10px"}),
 
                 html.Div([
                     html.Div([
-                        html.Div("🌡 Suhu", style={"fontSize":"12px","color":"#94a3b8","marginBottom":"4px"}),
-                        html.Span(id="fused-temp", style={"fontSize":"28px","fontWeight":"700","color":"#ffffff"}),
-                        html.Span(" °C", style={"fontSize":"13px","color":"#94a3b8"}),
-                        html.Div(id="fused-temp-breakdown", style={"display":"none"}),
-                    ]),
+                        html.Div("🌡️ Suhu", style={"fontSize": "11.5px", "color": "#94a3b8", "fontWeight": "600", "marginBottom": "6px"}),
+                        html.Div([
+                            html.Span(id="fused-temp", className="metric-value",
+                                      style={"fontSize": "26px", "fontWeight": "800", "color": "#f8fafc",
+                                             "fontFamily": "'JetBrains Mono', monospace"}),
+                            html.Span(" °C", style={"fontSize": "12px", "color": "#64748b", "marginLeft": "2px"}),
+                        ]),
+                        html.Div(id="fused-temp-breakdown", style={"display": "none"}),
+                    ], className="metric-tile", style={"borderTop": "2px solid rgba(249,115,22,0.55)"}),
+
                     html.Div([
-                        html.Div("💧 Kelembaban", style={"fontSize":"12px","color":"#94a3b8","marginBottom":"4px"}),
-                        html.Span(id="fused-humidity", style={"fontSize":"28px","fontWeight":"700","color":"#ffffff"}),
-                        html.Span(" %", style={"fontSize":"13px","color":"#94a3b8"}),
-                        html.Div(id="fused-humidity-breakdown", style={"display":"none"}),
-                    ]),
+                        html.Div("💧 Kelembaban", style={"fontSize": "11.5px", "color": "#94a3b8", "fontWeight": "600", "marginBottom": "6px"}),
+                        html.Div([
+                            html.Span(id="fused-humidity", className="metric-value",
+                                      style={"fontSize": "26px", "fontWeight": "800", "color": "#f8fafc",
+                                             "fontFamily": "'JetBrains Mono', monospace"}),
+                            html.Span(" %", style={"fontSize": "12px", "color": "#64748b", "marginLeft": "2px"}),
+                        ]),
+                        html.Div(id="fused-humidity-breakdown", style={"display": "none"}),
+                    ], className="metric-tile", style={"borderTop": "2px solid rgba(59,130,246,0.55)"}),
+
                     html.Div([
-                        html.Div("🌧 CH Harian", style={"fontSize":"12px","color":"#94a3b8","marginBottom":"4px"}),
-                        html.Span(id="fused-rain", style={"fontSize":"28px","fontWeight":"700","color":"#0ea5e9"}),
-                        html.Span(" mm", style={"fontSize":"13px","color":"#94a3b8"}),
-                        html.Div(id="fused-rain-breakdown", style={"display":"none"}),
-                    ]),
+                        html.Div("🌧️ CH Harian", style={"fontSize": "11.5px", "color": "#94a3b8", "fontWeight": "600", "marginBottom": "6px"}),
+                        html.Div([
+                            html.Span(id="fused-rain", className="metric-value",
+                                      style={"fontSize": "26px", "fontWeight": "800", "color": "#38bdf8",
+                                             "fontFamily": "'JetBrains Mono', monospace"}),
+                            html.Span(" mm", style={"fontSize": "12px", "color": "#64748b", "marginLeft": "2px"}),
+                        ]),
+                        html.Div(id="fused-rain-breakdown", style={"display": "none"}),
+                    ], className="metric-tile", style={"borderTop": "2px solid rgba(14,165,233,0.65)"}),
+
                     html.Div([
-                        html.Div("💨 Angin", style={"fontSize":"12px","color":"#94a3b8","marginBottom":"4px"}),
-                        html.Span(id="fused-wind", style={"fontSize":"28px","fontWeight":"700","color":"#ffffff"}),
-                        html.Span(" m/s", style={"fontSize":"13px","color":"#94a3b8"}),
-                        html.Div(id="fused-wind-breakdown", style={"display":"none"}),
-                    ]),
+                        html.Div("💨 Angin", style={"fontSize": "11.5px", "color": "#94a3b8", "fontWeight": "600", "marginBottom": "6px"}),
+                        html.Div([
+                            html.Span(id="fused-wind", className="metric-value",
+                                      style={"fontSize": "26px", "fontWeight": "800", "color": "#f8fafc",
+                                             "fontFamily": "'JetBrains Mono', monospace"}),
+                            html.Span(" m/s", style={"fontSize": "12px", "color": "#64748b", "marginLeft": "2px"}),
+                        ]),
+                        html.Div(id="fused-wind-breakdown", style={"display": "none"}),
+                    ], className="metric-tile", style={"borderTop": "2px solid rgba(167,139,250,0.55)"}),
+
                     html.Div([
-                        html.Div("🔵 Tekanan", style={"fontSize":"12px","color":"#94a3b8","marginBottom":"4px"}),
-                        html.Span(id="val-pressure", style={"fontSize":"20px","fontWeight":"700","color":"#e2e8f0"}),
-                        html.Span(" hPa", style={"fontSize":"12px","color":"#94a3b8"}),
-                    ]),
+                        html.Div("🔵 Tekanan", style={"fontSize": "11.5px", "color": "#94a3b8", "fontWeight": "600", "marginBottom": "6px"}),
+                        html.Div([
+                            html.Span(id="val-pressure",
+                                      style={"fontSize": "21px", "fontWeight": "700", "color": "#e2e8f0",
+                                             "fontFamily": "'JetBrains Mono', monospace"}),
+                            html.Span(" hPa", style={"fontSize": "11.5px", "color": "#64748b", "marginLeft": "2px"}),
+                        ]),
+                    ], className="metric-tile"),
+
                     html.Div([
-                        html.Div("☀️ Indeks UV", style={"fontSize":"12px","color":"#94a3b8","marginBottom":"4px"}),
-                        html.Span(id="val-uv", style={"fontSize":"20px","fontWeight":"700","color":"#e2e8f0"}),
-                        html.Div(id="val-uv-status", style={"fontSize":"11px","marginTop":"4px","color":"#eab308"}),
-                    ]),
+                        html.Div("☀️ Indeks UV", style={"fontSize": "11.5px", "color": "#94a3b8", "fontWeight": "600", "marginBottom": "6px"}),
+                        html.Div([
+                            html.Span(id="val-uv",
+                                      style={"fontSize": "21px", "fontWeight": "700", "color": "#e2e8f0",
+                                             "fontFamily": "'JetBrains Mono', monospace"}),
+                            html.Span(id="val-uv-status", style={"fontSize": "11px", "marginLeft": "8px"}),
+                        ], style={"display": "flex", "alignItems": "baseline", "flexWrap": "wrap"}),
+                    ], className="metric-tile"),
+
                     html.Div([
-                        html.Div("🌿 ET₀", style={"fontSize":"12px","color":"#94a3b8","marginBottom":"4px"}),
-                        html.Span(id="val-et0", style={"fontSize":"20px","fontWeight":"700","color":"#e2e8f0"}),
-                        html.Span(" mm/hri", style={"fontSize":"12px","color":"#94a3b8"}),
-                    ]),
+                        html.Div("🌿 ET₀", style={"fontSize": "11.5px", "color": "#94a3b8", "fontWeight": "600", "marginBottom": "6px"}),
+                        html.Div([
+                            html.Span(id="val-et0",
+                                      style={"fontSize": "21px", "fontWeight": "700", "color": "#e2e8f0",
+                                             "fontFamily": "'JetBrains Mono', monospace"}),
+                            html.Span(" mm/hr", style={"fontSize": "11.5px", "color": "#64748b", "marginLeft": "2px"}),
+                        ]),
+                    ], className="metric-tile"),
+
                     html.Div([
-                        html.Div("📡 BMKG", style={"fontSize":"12px","color":"#94a3b8","marginBottom":"4px"}),
-                        html.Div(id="fused-bmkg-desc", style={"fontSize":"16px","fontWeight":"700","color":"#38bdf8"}),
-                    ]),
+                        html.Div("📡 Kondisi BMKG", style={"fontSize": "11.5px", "color": "#94a3b8", "fontWeight": "600", "marginBottom": "6px"}),
+                        html.Div(id="fused-bmkg-desc",
+                                 style={"fontSize": "15px", "fontWeight": "700", "color": "#38bdf8", "lineHeight": "1.3"}),
+                    ], className="metric-tile"),
                 ], className="responsive-grid-4",
-                   style={"display":"grid","gridTemplateColumns":"repeat(4, 1fr)","gap":"20px","marginBottom":"24px"}),
+                   style={"display": "grid", "gridTemplateColumns": "repeat(4, 1fr)", "gap": "12px", "marginBottom": "18px"}),
 
                 html.Div([
                     html.Div([
-                        html.Span("🌱 Suhu Tanah: ", style={"fontSize":"12px","color":"#64748b"}),
-                        html.Span(id="val-soil-temp-0", style={"fontSize":"13px","fontWeight":"600","color":"#cbd5e1"}),
-                        html.Span(" °C (0cm) | ", style={"fontSize":"12px","color":"#475569"}),
-                        html.Span(id="val-soil-temp-6", style={"fontSize":"13px","fontWeight":"600","color":"#cbd5e1"}),
-                        html.Span(" °C (6cm) | ", style={"fontSize":"12px","color":"#475569"}),
-                        html.Span(id="val-soil-temp-18", style={"fontSize":"13px","fontWeight":"600","color":"#cbd5e1"}),
-                        html.Span(" °C (18cm)", style={"fontSize":"12px","color":"#475569"}),
-                    ]),
-                    html.Div([
-                        html.Span("💦 Kelembaban Tanah: ", style={"fontSize":"12px","color":"#64748b"}),
-                        html.Span(id="val-soil-moist-0", style={"fontSize":"13px","fontWeight":"600","color":"#cbd5e1"}),
-                        html.Span(id="val-soil-moist-0-status", style={"display":"none"}),
-                        html.Span(" m³/m³ (0-1) | ", style={"fontSize":"12px","color":"#475569"}),
-                        html.Span(id="val-soil-moist-1", style={"fontSize":"13px","fontWeight":"600","color":"#cbd5e1"}),
-                        html.Span(id="val-soil-moist-1-status", style={"display":"none"}),
-                        html.Span(" m³/m³ (1-3) | ", style={"fontSize":"12px","color":"#475569"}),
-                        html.Span(id="val-soil-moist-3", style={"fontSize":"13px","fontWeight":"600","color":"#cbd5e1"}),
-                        html.Span(id="val-soil-moist-3-status", style={"display":"none"}),
-                        html.Span(" m³/m³ (3-9)", style={"fontSize":"12px","color":"#475569"}),
-                    ]),
-                    html.Div([
-                        html.Span("💨 Arah Angin: ", style={"fontSize":"12px","color":"#64748b"}),
-                        html.Span(id="val-wind-dir", style={"fontSize":"13px","fontWeight":"600","color":"#cbd5e1"}),
-                        html.Span("° ", style={"fontSize":"12px","color":"#475569"}),
-                        html.Span(id="val-wind-dir-label", style={"fontSize":"12px","color":"#475569"}),
-                        html.Span(" | 🌫 Titik Embun: ", style={"fontSize":"12px","color":"#64748b"}),
-                        html.Span(id="val-dewpoint", style={"fontSize":"13px","fontWeight":"600","color":"#cbd5e1"}),
-                        html.Span(" °C | ", style={"fontSize":"12px","color":"#475569"}),
-                        html.Span("☁️ Awan: ", style={"fontSize":"12px","color":"#64748b"}),
-                        html.Span(id="val-cloud", style={"fontSize":"13px","fontWeight":"600","color":"#cbd5e1"}),
-                        html.Span(" %", style={"fontSize":"12px","color":"#475569"}),
-                    ]),
-                ], style={"display":"flex","flexDirection":"column","gap":"12px","paddingTop":"16px","borderTop":"1px solid rgba(255,255,255,0.05)"}),
-            ], className="responsive-panel",
-               style={
-                "background": "rgba(15, 23, 42, 0.4)",
-                "backdropFilter": "blur(16px)",
-                "borderRadius": "20px",
-                "padding": "32px",
-                "flex": "1.2",
-                "minWidth": "380px",
-                "border": "1px solid rgba(255, 255, 255, 0.05)",
-                "boxShadow": "0 20px 40px rgba(0,0,0,0.3)"
-            }),
+                        html.Div("🌱 Suhu Tanah", style={"fontSize": "11px", "color": "#64748b", "fontWeight": "600", "marginBottom": "4px"}),
+                        html.Div([
+                            html.Span(id="val-soil-temp-0", style={"fontSize": "13px", "fontWeight": "700", "color": "#e2e8f0"}),
+                            html.Span("° (0cm) · ", style={"fontSize": "11.5px", "color": "#64748b"}),
+                            html.Span(id="val-soil-temp-6", style={"fontSize": "13px", "fontWeight": "700", "color": "#e2e8f0"}),
+                            html.Span("° (6cm) · ", style={"fontSize": "11.5px", "color": "#64748b"}),
+                            html.Span(id="val-soil-temp-18", style={"fontSize": "13px", "fontWeight": "700", "color": "#e2e8f0"}),
+                            html.Span("° (18cm)", style={"fontSize": "11.5px", "color": "#64748b"}),
+                        ]),
+                    ], style={"background": "rgba(15,23,42,0.45)", "border": "1px solid rgba(148,163,184,0.08)",
+                              "borderRadius": "12px", "padding": "10px 14px"}),
 
-            # Panel Kanan: Peta
+                    html.Div([
+                        html.Div("💦 Kelembaban Tanah (m³/m³)", style={"fontSize": "11px", "color": "#64748b", "fontWeight": "600", "marginBottom": "4px"}),
+                        html.Div([
+                            html.Span(id="val-soil-moist-0", style={"fontSize": "13px", "fontWeight": "700", "color": "#38bdf8"}),
+                            html.Span(id="val-soil-moist-0-status", style={"display": "none"}),
+                            html.Span(" (0-1) · ", style={"fontSize": "11.5px", "color": "#64748b"}),
+                            html.Span(id="val-soil-moist-1", style={"fontSize": "13px", "fontWeight": "700", "color": "#38bdf8"}),
+                            html.Span(id="val-soil-moist-1-status", style={"display": "none"}),
+                            html.Span(" (1-3) · ", style={"fontSize": "11.5px", "color": "#64748b"}),
+                            html.Span(id="val-soil-moist-3", style={"fontSize": "13px", "fontWeight": "700", "color": "#38bdf8"}),
+                            html.Span(id="val-soil-moist-3-status", style={"display": "none"}),
+                            html.Span(" (3-9)", style={"fontSize": "11.5px", "color": "#64748b"}),
+                        ]),
+                    ], style={"background": "rgba(15,23,42,0.45)", "border": "1px solid rgba(148,163,184,0.08)",
+                              "borderRadius": "12px", "padding": "10px 14px"}),
+
+                    html.Div([
+                        html.Div("🧭 Atmosfer Lokal", style={"fontSize": "11px", "color": "#64748b", "fontWeight": "600", "marginBottom": "4px"}),
+                        html.Div([
+                            html.Span("Angin ", style={"fontSize": "11.5px", "color": "#64748b"}),
+                            html.Span(id="val-wind-dir", style={"fontSize": "13px", "fontWeight": "700", "color": "#e2e8f0"}),
+                            html.Span("° ", style={"fontSize": "11.5px", "color": "#64748b"}),
+                            html.Span(id="val-wind-dir-label", style={"fontSize": "11.5px", "color": "#94a3b8"}),
+                            html.Span(" · Embun ", style={"fontSize": "11.5px", "color": "#64748b"}),
+                            html.Span(id="val-dewpoint", style={"fontSize": "13px", "fontWeight": "700", "color": "#e2e8f0"}),
+                            html.Span("°C · Awan ", style={"fontSize": "11.5px", "color": "#64748b"}),
+                            html.Span(id="val-cloud", style={"fontSize": "13px", "fontWeight": "700", "color": "#e2e8f0"}),
+                            html.Span("%", style={"fontSize": "11.5px", "color": "#64748b"}),
+                        ]),
+                    ], style={"background": "rgba(15,23,42,0.45)", "border": "1px solid rgba(148,163,184,0.08)",
+                              "borderRadius": "12px", "padding": "10px 14px"}),
+                ], className="responsive-grid-3",
+                   style={"display": "grid", "gridTemplateColumns": "1fr", "gap": "10px",
+                          "paddingTop": "14px", "borderTop": "1px solid rgba(148,163,184,0.08)"}),
+            ], className="glass-panel responsive-panel",
+               style={"padding": "24px", "flex": "1.15", "minWidth": "380px"}),
+
+            # Panel Kanan: Peta Bencana & Lereng
             html.Div([
                 html.Div([
-                    html.H3("🗺 Peta Bencana", style={"color": "#f8fafc", "margin": "0", "fontSize": "16px", "fontWeight": "600"}),
                     html.Div([
-                        html.Button("Longsor", id="btn-layer-longsor", n_clicks=1, style={"background":"#ef4444","color":"#fff","border":"none","borderRadius":"8px","padding":"6px 14px","cursor":"pointer","fontSize":"12px","fontWeight":"600"}),
-                        html.Button("Banjir", id="btn-layer-banjir", n_clicks=1, style={"background":"#3b82f6","color":"#fff","border":"none","borderRadius":"8px","padding":"6px 14px","cursor":"pointer","fontSize":"12px","fontWeight":"600"}),
-                        html.Button("Cuaca Ekstrim", id="btn-layer-cuaca", n_clicks=0, style={"background":"rgba(255,255,255,0.05)","color":"#94a3b8","border":"1px solid rgba(255,255,255,0.1)","borderRadius":"8px","padding":"6px 14px","cursor":"pointer","fontSize":"12px"}),
-                        html.Button("Kemiringan", id="btn-layer-slope", n_clicks=1, style={"background":"#78716c","color":"#fff","border":"none","borderRadius":"8px","padding":"6px 14px","cursor":"pointer","fontSize":"12px","fontWeight":"600"}),
-                        html.Button("Batas Desa", id="btn-layer-desa", n_clicks=1, style={"background":"rgba(245, 158, 11, 0.2)","color":"#fbd38d","border":"1px solid #f59e0b","borderRadius":"8px","padding":"6px 14px","cursor":"pointer","fontSize":"12px"}),
-                    ], style={"display":"flex","gap":"8px","flexWrap":"wrap"}),
-                ], style={"display":"flex","justifyContent":"space-between","alignItems":"center","marginBottom":"20px","flexWrap":"wrap","gap":"12px"}),
+                        html.Div(
+                            "🗺️",
+                            style={
+                                "width": "34px", "height": "34px", "borderRadius": "10px",
+                                "background": "rgba(245,158,11,0.14)",
+                                "border": "1px solid rgba(245,158,11,0.3)",
+                                "display": "flex", "alignItems": "center", "justifyContent": "center",
+                                "fontSize": "16px",
+                            }
+                        ),
+                        html.Div([
+                            html.H3("Peta Bencana & Lereng",
+                                    style={"color": "#f8fafc", "margin": "0", "fontSize": "16px", "fontWeight": "700"}),
+                            html.Div("InaRisk BNPB · Kemiringan SRTM 30m · Batas BIG 1:10K",
+                                     style={"fontSize": "11px", "color": "#64748b", "marginTop": "1px"}),
+                        ]),
+                    ], style={"display": "flex", "alignItems": "center", "gap": "12px"}),
 
-                dl.Map([
-                    dl.TileLayer(url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", attribution="© OpenStreetMap, © CartoDB"),
-                    dl.LayerGroup(id="layer-longsor"), dl.LayerGroup(id="layer-banjir"), dl.LayerGroup(id="layer-cuaca-ekstrim"),
-                    dl.LayerGroup(id="layer-slope"), dl.LayerGroup(id="layer-batas-desa"),
-                    dl.Marker(position=[LAT, LON], children=[dl.Tooltip("Desa Petir")])
-                ],
-                center=[LAT, LON], zoom=13,
-                style={"height": "340px", "borderRadius": "16px", "border": "1px solid rgba(255,255,255,0.05)"}, id="main-map"),
+                    # Basemap Switcher
+                    html.Div([
+                        html.Button("🌑 Dark", id="btn-basemap-dark", n_clicks=0, style=_basemap_btn_style(True)),
+                        html.Button("🛰️ Satelit", id="btn-basemap-sat", n_clicks=0, style=_basemap_btn_style(False)),
+                        html.Button("🏔️ Topo", id="btn-basemap-topo", n_clicks=0, style=_basemap_btn_style(False)),
+                        html.Button("🗺️ Terang", id="btn-basemap-osm", n_clicks=0, style=_basemap_btn_style(False)),
+                    ], style={"display": "flex", "gap": "6px", "flexWrap": "wrap"}),
+                ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center",
+                          "marginBottom": "14px", "flexWrap": "wrap", "gap": "10px"}),
 
-            ], className="responsive-panel",
-               style={
-                "background": "rgba(15, 23, 42, 0.4)",
-                "backdropFilter": "blur(16px)",
-                "borderRadius": "20px",
-                "padding": "32px",
-                "flex": "1",
-                "minWidth": "380px",
-                "border": "1px solid rgba(255, 255, 255, 0.05)",
-                "boxShadow": "0 20px 40px rgba(0,0,0,0.3)"
-            }),
+                # Layer Toggle Pills
+                html.Div([
+                    html.Button([html.Span("●", style={"color": "#ef4444", "fontSize": "10px"}), "Longsor"],
+                                id="btn-layer-longsor", n_clicks=1, style=_layer_btn_style("#ef4444", True)),
+                    html.Button([html.Span("●", style={"color": "#3b82f6", "fontSize": "10px"}), "Banjir"],
+                                id="btn-layer-banjir", n_clicks=1, style=_layer_btn_style("#3b82f6", True)),
+                    html.Button([html.Span("●", style={"color": "#8b5cf6", "fontSize": "10px"}), "Cuaca Ekstrim"],
+                                id="btn-layer-cuaca", n_clicks=0, style=_layer_btn_style("#8b5cf6", False)),
+                    html.Button([html.Span("●", style={"color": "#a8a29e", "fontSize": "10px"}), "Kemiringan"],
+                                id="btn-layer-slope", n_clicks=1, style=_layer_btn_style("#a8a29e", True)),
+                    html.Button([html.Span("●", style={"color": "#f59e0b", "fontSize": "10px"}), "Batas Desa"],
+                                id="btn-layer-desa", n_clicks=1, style=_layer_btn_style("#f59e0b", True)),
+                ], style={"display": "flex", "gap": "7px", "flexWrap": "wrap", "marginBottom": "14px"}),
+
+                # Map Canvas + Floating Legend
+                html.Div([
+                    dl.Map([
+                        dl.TileLayer(
+                            id="basemap-tile",
+                            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                            attribution="© OpenStreetMap Contributors",
+                        ),
+                        dl.LayerGroup(id="layer-slope"),
+                        dl.LayerGroup(id="layer-longsor"),
+                        dl.LayerGroup(id="layer-banjir"),
+                        dl.LayerGroup(id="layer-cuaca-ekstrim"),
+                        dl.LayerGroup(id="layer-batas-desa"),
+                        dl.Circle(
+                            center=[LAT, LON],
+                            radius=280,
+                            color="#38bdf8",
+                            weight=1.2,
+                            dashArray="4 4",
+                            fillColor="#38bdf8",
+                            fillOpacity=0.10,
+                        ),
+                        dl.CircleMarker(
+                            center=[LAT, LON],
+                            radius=8,
+                            color="#ffffff",
+                            weight=2.5,
+                            fillColor="#0ea5e9",
+                            fillOpacity=1.0,
+                            children=[
+                                dl.Tooltip(html.Div([
+                                    html.B("📡 Pusat Pantau Desa Petir", style={"color": "#38bdf8", "fontSize": "12px"}),
+                                    html.Br(),
+                                    html.Span(f"Koordinat: {LAT:.4f}°, {LON:.4f}°", style={"fontSize": "11px", "color": "#cbd5e1"}),
+                                ])),
+                                dl.Popup(html.Div([
+                                    html.H4("📡 Titik Pantau Desa Petir", style={"margin": "0 0 6px", "color": "#38bdf8", "fontSize": "13px"}),
+                                    html.Div(f"Kec. Dramaga, Kab. Bogor", style={"fontSize": "11.5px", "color": "#cbd5e1"}),
+                                    html.Div(f"Lat/Lon: {LAT:.4f}, {LON:.4f}", style={"fontSize": "11px", "color": "#94a3b8", "marginTop": "4px"}),
+                                    html.Div(f"Kode Wilayah: 32.01.30.2005", style={"fontSize": "11px", "color": "#94a3b8"}),
+                                ], style={"minWidth": "180px"})),
+                            ],
+                        ),
+                    ],
+                    center=[LAT - 0.004, LON], zoom=13,
+                    style={"height": "395px", "width": "100%"}, id="main-map"),
+
+                    # Floating Glass Legend Overlay
+                    html.Div([
+                        html.Div("LEGENDA PETA", style={"fontSize": "9px", "fontWeight": "800",
+                                                        "letterSpacing": "0.08em", "color": "#94a3b8",
+                                                        "marginBottom": "5px"}),
+                        html.Div([
+                            html.Span([html.Span("■", style={"color": "#22c55e", "marginRight": "3px"}), "Datar"], style={"fontSize": "10px", "color": "#cbd5e1"}),
+                            html.Span([html.Span("■", style={"color": "#eab308", "marginRight": "3px"}), "Landai"], style={"fontSize": "10px", "color": "#cbd5e1"}),
+                            html.Span([html.Span("■", style={"color": "#f97316", "marginRight": "3px"}), "Agak Curam"], style={"fontSize": "10px", "color": "#cbd5e1"}),
+                            html.Span([html.Span("■", style={"color": "#ef4444", "marginRight": "3px"}), "Curam"], style={"fontSize": "10px", "color": "#cbd5e1"}),
+                            html.Span([html.Span("■", style={"color": "#991b1b", "marginRight": "3px"}), ">45%"], style={"fontSize": "10px", "color": "#cbd5e1"}),
+                        ], style={"display": "flex", "gap": "8px", "flexWrap": "wrap", "marginBottom": "4px"}),
+                        html.Div([
+                            html.Span([html.Span("▢", style={"color": "#ef4444", "marginRight": "3px", "fontWeight": "700"}), "Longsor"], style={"fontSize": "10px", "color": "#94a3b8"}),
+                            html.Span([html.Span("▢", style={"color": "#3b82f6", "marginRight": "3px", "fontWeight": "700"}), "Banjir"], style={"fontSize": "10px", "color": "#94a3b8"}),
+                            html.Span([html.Span("━", style={"color": "#fbbf24", "marginRight": "3px", "fontWeight": "700"}), "Batas Desa"], style={"fontSize": "10px", "color": "#94a3b8"}),
+                        ], style={"display": "flex", "gap": "8px", "flexWrap": "wrap"}),
+                    ], className="map-legend-overlay", style={
+                        "position": "absolute", "bottom": "10px", "left": "10px", "zIndex": "450",
+                        "background": "rgba(9, 14, 28, 0.82)", "backdropFilter": "blur(10px)",
+                        "border": "1px solid rgba(148, 163, 184, 0.18)", "borderRadius": "10px",
+                        "padding": "7px 10px", "pointerEvents": "none", "maxWidth": "310px",
+                        "boxShadow": "0 8px 20px rgba(0, 0, 0, 0.45)",
+                    }),
+                ], id="map-wrapper", className="map-wrapper map-dark-tiles"),
+
+            ], className="glass-panel responsive-panel",
+               style={"padding": "24px", "flex": "1", "minWidth": "380px",
+                      "display": "flex", "flexDirection": "column"}),
 
         ], className="responsive-flex-row",
-           style={"display": "flex", "gap": "24px", "marginBottom": "24px", "flexWrap": "wrap"}),
+           style={"display": "flex", "gap": "20px", "marginBottom": "20px", "flexWrap": "wrap"}),
 
         # ── ROW 2: PRAKIRAAN 7 HARI & KEL. TANAH ──────────────────────────────
         html.Div([
             html.Div([
-                html.H3("📅 Prakiraan Cuaca Harian", style={"color":"#f8fafc","margin":"0 0 20px","fontSize":"16px","fontWeight":"600"}),
-                dcc.Graph(id="chart-openmeteo-daily", config={"displayModeBar": False}, style={"height":"220px"}),
-            ], style={"background": "rgba(15, 23, 42, 0.4)", "backdropFilter": "blur(16px)", "borderRadius": "20px", "padding": "32px", "flex": "2", "minWidth": "400px", "border": "1px solid rgba(255,255,255,0.05)", "boxShadow": "0 20px 40px rgba(0,0,0,0.3)"}),
+                html.Div([
+                    html.H3("📅 Prakiraan Cuaca Harian", style={"color": "#f8fafc", "margin": "0", "fontSize": "15.5px", "fontWeight": "700"}),
+                    html.Span("BMKG · 7 Hari", style={"fontSize": "11px", "color": "#38bdf8",
+                                                      "background": "rgba(56,189,248,0.12)",
+                                                      "border": "1px solid rgba(56,189,248,0.25)",
+                                                      "borderRadius": "999px", "padding": "2px 10px", "fontWeight": "600"}),
+                ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center", "marginBottom": "14px"}),
+                dcc.Graph(id="chart-openmeteo-daily", config={"displayModeBar": False}, style={"height": "235px"}),
+            ], className="glass-panel responsive-panel", style={"padding": "24px", "flex": "1.8", "minWidth": "400px"}),
             html.Div([
-                html.H3("🌱 Kelembaban Tanah", style={"color":"#f8fafc","margin":"0 0 20px","fontSize":"16px","fontWeight":"600"}),
-                dcc.Graph(id="chart-soil-moisture", config={"displayModeBar": False}, style={"height":"220px"}),
-            ], style={"background": "rgba(15, 23, 42, 0.4)", "backdropFilter": "blur(16px)", "borderRadius": "20px", "padding": "32px", "flex": "1", "minWidth": "300px", "border": "1px solid rgba(255,255,255,0.05)", "boxShadow": "0 20px 40px rgba(0,0,0,0.3)"}),
+                html.Div([
+                    html.H3("🌱 Kelembaban Tanah", style={"color": "#f8fafc", "margin": "0", "fontSize": "15.5px", "fontWeight": "700"}),
+                    html.Span("Tren 24 Jam", style={"fontSize": "11px", "color": "#10b981",
+                                                     "background": "rgba(16,185,129,0.12)",
+                                                     "border": "1px solid rgba(16,185,129,0.25)",
+                                                     "borderRadius": "999px", "padding": "2px 10px", "fontWeight": "600"}),
+                ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center", "marginBottom": "14px"}),
+                dcc.Graph(id="chart-soil-moisture", config={"displayModeBar": False}, style={"height": "235px"}),
+            ], className="glass-panel responsive-panel", style={"padding": "24px", "flex": "1", "minWidth": "300px"}),
         ], className="responsive-flex-row",
-           style={"display": "flex", "gap": "24px", "marginBottom": "24px", "flexWrap": "wrap"}),
+           style={"display": "flex", "gap": "20px", "marginBottom": "20px", "flexWrap": "wrap"}),
 
         # ── ROW RISIKO: INDEKS RISIKO LONGSOR ──────────────────────────────────
         html.Div([
@@ -1247,64 +1664,63 @@ app.layout = html.Div([
                 html.Div([
                     html.Div([
                         html.Span("⚠️ Indeks Risiko Longsor",
-                                  style={"fontSize":"15px","fontWeight":"700","color":"#f59e0b"}),
-                        html.Span(" — Desa Petir, Dramaga",
-                                  style={"fontSize":"11px","color":"#475569","marginLeft":"6px"}),
+                                  style={"fontSize": "16px", "fontWeight": "700", "color": "#fbbf24"}),
+                        html.Span(" · Desa Petir, Dramaga",
+                                  style={"fontSize": "12px", "color": "#64748b", "marginLeft": "6px"}),
                     ]),
                     html.Div([
                         html.Div(id="risiko-updated",
-                                 style={"fontSize":"10px","color":"#475569","textAlign":"right"}),
+                                 style={"fontSize": "10.5px", "color": "#64748b", "textAlign": "right"}),
                     ]),
-                ], style={"display":"flex","justifyContent":"space-between",
-                          "alignItems":"center","marginBottom": "24px","flexWrap":"wrap","gap":"8px"}),
+                ], style={"display": "flex", "justifyContent": "space-between",
+                          "alignItems": "center", "marginBottom": "20px", "flexWrap": "wrap", "gap": "8px"}),
 
-                # Isi panel: gauge kiri + breakdown kanan
+                # Isi panel: gauge kiri + breakdown tengah + params kanan
                 html.Div([
                     # Kiri: gauge + badge level
                     html.Div([
                         dcc.Graph(id="risiko-gauge",
                                   config={"displayModeBar": False},
-                                  style={"height":"200px","marginBottom":"8px"}),
+                                  style={"height": "200px", "marginBottom": "8px"}),
                         html.Div(id="risiko-level-badge",
-                                 style={"textAlign":"center"}),
-                    ], style={"flex":"1","minWidth":"200px"}),
+                                 style={"textAlign": "center"}),
+                    ], style={"flex": "1", "minWidth": "200px"}),
 
                     # Tengah: bar breakdown parameter
                     html.Div([
                         html.Div("📊 Kontribusi Parameter",
-                                 style={"fontSize":"11px","color":"#64748b",
-                                        "fontWeight":"600","marginBottom":"10px",
-                                        "textTransform":"uppercase"}),
+                                 style={"fontSize": "11px", "color": "#94a3b8",
+                                        "fontWeight": "700", "marginBottom": "12px",
+                                        "textTransform": "uppercase", "letterSpacing": "0.06em"}),
                         html.Div(id="risiko-bars"),
-                    ], style={"flex":"2","minWidth":"280px","paddingLeft":"16px"}),
+                    ], style={"flex": "1.8", "minWidth": "270px", "paddingLeft": "12px"}),
 
                     # Kanan: nilai input parameter
                     html.Div([
                         html.Div("📥 Nilai Parameter Saat Ini",
-                                 style={"fontSize":"11px","color":"#64748b",
-                                        "fontWeight":"600","marginBottom":"10px",
-                                        "textTransform":"uppercase"}),
+                                 style={"fontSize": "11px", "color": "#94a3b8",
+                                        "fontWeight": "700", "marginBottom": "12px",
+                                        "textTransform": "uppercase", "letterSpacing": "0.06em"}),
                         html.Div(id="risiko-params"),
-                    ], style={"flex":"2","minWidth":"220px","paddingLeft":"16px"}),
+                    ], style={"flex": "1.6", "minWidth": "240px", "paddingLeft": "12px"}),
 
-                ], style={"display":"flex","gap":"16px","flexWrap":"wrap","alignItems":"flex-start"}),
+                ], style={"display": "flex", "gap": "18px", "flexWrap": "wrap", "alignItems": "flex-start"}),
 
                 # Catatan metodologi
                 html.Div([
-                    html.Span("📚 Metodologi: ", style={"fontSize":"9px","color":"#475569","fontWeight":"600"}),
-                    html.Span("Threshold P25/P50/P75 dari 8 kejadian bencana Desa Petir 2020–2024 | "
-                              "Bobot: CH 30% · Kum3 25% · Kum7 20% · RH 8% · SM 7%· ET₀ 5% · Angin 5% | "
+                    html.Span("📚 Metodologi: ", style={"fontSize": "10px", "color": "#64748b", "fontWeight": "600"}),
+                    html.Span("Threshold P25/P50/P75 dari 8 kejadian bencana Desa Petir 2020–2024 · "
+                              "Bobot: CH 30% · Kum3 25% · Kum7 20% · RH 8% · SM 7% · ET₀ 5% · Angin 5% · "
                               "Van Westen (2006), PVMBG (2018), Crozier (1999)",
-                              style={"fontSize":"9px","color":"#334155"}),
-                ], style={"marginTop":"12px","paddingTop":"10px","borderTop":"1px solid #1e293b"}),
+                              style={"fontSize": "10px", "color": "#475569"}),
+                ], style={"marginTop": "14px", "paddingTop": "12px", "borderTop": "1px solid rgba(148,163,184,0.1)"}),
 
-            ], style={
-                "background": "rgba(15, 23, 42, 0.4)", "backdropFilter": "blur(16px)", "border": "1px solid rgba(255, 255, 255, 0.05)", "boxShadow": "0 20px 40px rgba(0,0,0,0.3)",
-                "border": "1px solid rgba(245, 158, 11, 0.2)",
-                "borderRadius": "20px","padding":"20px",
-                "boxShadow":"0 4px 24px rgba(245,158,11,0.1)",
+            ], className="glass-panel responsive-panel", style={
+                "border": "1px solid rgba(245, 158, 11, 0.25)",
+                "padding": "24px",
+                "boxShadow": "0 16px 40px -12px rgba(245, 158, 11, 0.12)",
             }),
-        ], style={"marginBottom": "24px"}),
+        ], style={"marginBottom": "20px"}),
 
 
         # ── ROW 4: TREN HISTORIS ────────────────────────────────────────────
@@ -1312,7 +1728,7 @@ app.layout = html.Div([
             html.Div([
                 html.Div([
                     html.H3(id="hist-title", children="📊 Data Curah Hujan Historis",
-                            style={"color": "#f8fafc", "margin": "0", "fontSize": "15px", "fontWeight": "600"}),
+                            style={"color": "#f8fafc", "margin": "0", "fontSize": "15.5px", "fontWeight": "700"}),
                     html.Div([
                         dcc.Dropdown(
                             id="hist-view",
@@ -1325,36 +1741,33 @@ app.layout = html.Div([
                             ],
                             value="monthly",
                             clearable=False,
-                            style={"width": "220px", "fontSize": "13px"},
+                            style={"width": "230px", "fontSize": "13px"},
                         ),
-                        dcc.RangeSlider(
-                            id="year-range",
-                            min=2005,
-                            max=2026,
-                            step=1,
-                            value=[2021, 2026],
-                            marks={y: str(y) for y in range(2005, 2027, 5)},
-                            tooltip={"always_visible": False},
+                        html.Div(
+                            dcc.RangeSlider(
+                                id="year-range",
+                                min=2005,
+                                max=2026,
+                                step=1,
+                                value=[2021, 2026],
+                                marks={y: str(y) for y in range(2005, 2027, 5)},
+                                tooltip={"always_visible": False},
+                            ),
+                            style={"minWidth": "220px", "flex": "1"},
                         ),
-                    ], style={"display": "flex", "alignItems": "center", "gap": "24px", "flexWrap": "wrap"}),
+                    ], style={"display": "flex", "alignItems": "center", "gap": "20px", "flexWrap": "wrap"}),
                 ], style={"display": "flex", "justifyContent": "space-between",
-                          "alignItems": "center", "marginBottom": "12px", "flexWrap": "wrap", "gap": "12px"}),
+                          "alignItems": "center", "marginBottom": "16px", "flexWrap": "wrap", "gap": "12px"}),
                 dcc.Graph(id="chart-historical", config={"displayModeBar": True},
                           style={"height": "300px"}),
-            ], style={
-                "background": "rgba(15, 23, 42, 0.4)", "backdropFilter": "blur(16px)", "border": "1px solid rgba(255, 255, 255, 0.05)", "boxShadow": "0 20px 40px rgba(0,0,0,0.3)",
-
-                "borderRadius": "20px",
-                "padding": "32px",
-                "flex": "1",
-            }),
-        ], style={"display": "flex", "gap": "24px", "marginBottom": "24px"}),
+            ], className="glass-panel responsive-panel", style={"padding": "24px", "flex": "1"}),
+        ], style={"display": "flex", "gap": "20px", "marginBottom": "20px"}),
 
         # ── ROW 5: STATISTIK RINGKASAN ──────────────────────────────────────
         html.Div([
             html.Div(id="stat-cards",
                      style={"display": "flex", "gap": "12px", "flexWrap": "wrap"}),
-        ], style={"marginBottom": "24px"}),
+        ], style={"marginBottom": "20px"}),
 
         # ── ROW NASA POWER: DATA MIKROMETEOROLOGI ──────────────────────────────
         html.Div([
@@ -1362,7 +1775,7 @@ app.layout = html.Div([
                 html.Div([
                     html.H3("🛰️ Data Mikrometeorologi Historis – NASA POWER",
                             style={"color": "#f8fafc", "margin": "0",
-                                   "fontSize": "15px", "fontWeight": "600"}),
+                                   "fontSize": "15.5px", "fontWeight": "700"}),
                     html.Div([
                         dcc.Dropdown(
                             id="micromet-param",
@@ -1377,73 +1790,67 @@ app.layout = html.Div([
                             ],
                             value="temp",
                             clearable=False,
-                            style={"width": "240px", "fontSize": "13px"},
+                            style={"width": "245px", "fontSize": "13px"},
                         ),
-                        dcc.RangeSlider(
-                            id="micromet-year-range",
-                            min=1981,
-                            max=2026,
-                            step=1,
-                            value=[2005, 2026],
-                            marks={y: str(y) for y in range(1981, 2027, 5)},
-                            tooltip={"always_visible": False},
+                        html.Div(
+                            dcc.RangeSlider(
+                                id="micromet-year-range",
+                                min=1981,
+                                max=2026,
+                                step=1,
+                                value=[2005, 2026],
+                                marks={y: str(y) for y in range(1981, 2027, 5)},
+                                tooltip={"always_visible": False},
+                            ),
+                            style={"minWidth": "220px", "flex": "1"},
                         ),
                     ], style={"display": "flex", "alignItems": "center",
-                              "gap": "24px", "flexWrap": "wrap"}),
+                              "gap": "20px", "flexWrap": "wrap"}),
                 ], style={"display": "flex", "justifyContent": "space-between",
-                          "alignItems": "center", "marginBottom": "12px",
+                          "alignItems": "center", "marginBottom": "16px",
                           "flexWrap": "wrap", "gap": "12px"}),
                 dcc.Graph(id="chart-micromet", config={"displayModeBar": True},
                           style={"height": "300px"}),
                 # Info sumber data
                 html.Div([
-                    html.Span("© Sumber: ", style={"fontSize": "10px", "color": "#475569"}),
+                    html.Span("© Sumber: ", style={"fontSize": "10.5px", "color": "#64748b"}),
                     html.A("NASA POWER – Prediction Of Worldwide Energy Resources",
                            href="https://power.larc.nasa.gov",
                            target="_blank",
-                           style={"fontSize": "10px", "color": "#f8fafc",
-                                  "textDecoration": "none"}),
-                    html.Span(" | Resolusi: Harian | Koordinat: -6.6121°S, 106.7231°E",
-                              style={"fontSize": "10px", "color": "#475569"}),
-                ], style={"marginTop": "8px"}),
-            ], style={
-                "background": "rgba(15, 23, 42, 0.4)", "backdropFilter": "blur(16px)", "border": "1px solid rgba(255, 255, 255, 0.05)", "boxShadow": "0 20px 40px rgba(0,0,0,0.3)",
-
-                "borderRadius": "20px",
-                "padding": "32px",
-                "flex": "1",
-            }),
-        ], style={"display": "flex", "gap": "24px", "marginBottom": "24px"}),
+                           style={"fontSize": "10.5px", "color": "#38bdf8",
+                                  "textDecoration": "none", "fontWeight": "600"}),
+                    html.Span(" · Resolusi: Harian · Koordinat: -6.6121°S, 106.7231°E",
+                              style={"fontSize": "10.5px", "color": "#64748b"}),
+                ], style={"marginTop": "10px"}),
+            ], className="glass-panel responsive-panel", style={"padding": "24px", "flex": "1"}),
+        ], style={"display": "flex", "gap": "20px", "marginBottom": "20px"}),
 
         # ── ROW STATISTIK MICROMET ───────────────────────────────────────────
         html.Div([
             html.Div(id="micromet-stat-cards",
                      style={"display": "flex", "gap": "12px", "flexWrap": "wrap"}),
-        ], style={"marginBottom": "24px"}),
+        ], style={"marginBottom": "20px"}),
 
         # ── API HEALTH CHECK PANEL ─────────────────────────────────────────────
         html.Div([
             html.Div([
                 html.H3("🔍 Status API & Koneksi",
-                        style={"color": "#f8fafc", "margin": "0", "fontSize": "15px", "fontWeight": "600"}),
+                        style={"color": "#f8fafc", "margin": "0", "fontSize": "15.5px", "fontWeight": "700"}),
                 html.Div(id="health-overall-badge"),
             ], style={"display": "flex", "justifyContent": "space-between",
-                      "alignItems": "center", "marginBottom": "14px"}),
+                      "alignItems": "center", "marginBottom": "16px", "flexWrap": "wrap", "gap": "8px"}),
             html.Div(id="health-cards",
-                     style={"display": "flex", "gap": "10px", "flexWrap": "wrap"}),
+                     style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(150px, 1fr))",
+                            "gap": "12px"}),
             html.Div(id="health-checked-at",
-                     style={"fontSize": "11px", "color": "#475569", "marginTop": "10px"}),
-        ], style={
-            "background": "rgba(15, 23, 42, 0.4)", "backdropFilter": "blur(16px)", "border": "1px solid rgba(255, 255, 255, 0.05)", "boxShadow": "0 20px 40px rgba(0,0,0,0.3)",
-            "borderRadius": "20px",
-            "padding": "32px", "marginBottom": "24px",
-        }),
+                     style={"fontSize": "11px", "color": "#64748b", "marginTop": "12px"}),
+        ], className="glass-panel responsive-panel", style={"padding": "24px", "marginBottom": "20px"}),
 
-                # ── TELEGRAM PANEL (Tes Koneksi Only) ─────────────────────────────
+        # ── TELEGRAM PANEL (Tes Koneksi Only) ──────────────────────────────────
         html.Div([
             html.H3("📨 Status Koneksi Telegram",
-                    style={"color": "#f8fafc", "margin": "0 0 12px", "fontSize": "15px", "fontWeight": "600"}),
-            html.P("Tekan tombol di bawah untuk memverifikasi bahwa bot Telegram terhubung dan siap mengirim notifikasi otomatis.",
+                    style={"color": "#f8fafc", "margin": "0 0 8px", "fontSize": "15.5px", "fontWeight": "700"}),
+            html.P("Tekan tombol di bawah untuk memverifikasi bahwa bot Telegram terhubung dan siap mengirim notifikasi peringatan dini otomatis.",
                    style={"color": "#94a3b8", "fontSize": "13px", "margin": "0 0 16px", "lineHeight": "1.5"}),
             # Hidden textarea (Dash callback still needs this ID)
             dcc.Textarea(id="telegram-msg", value="", style={"display": "none"}),
@@ -1453,42 +1860,46 @@ app.layout = html.Div([
                             n_clicks=0, style={"display": "none"}),
                 html.Button("✅ Tes Koneksi Bot", id="btn-test-telegram",
                             n_clicks=0,
-                            style={"background": "#065f46", "color": "white",
-                                   "border": "none", "borderRadius": "8px",
-                                   "padding": "10px 24px", "cursor": "pointer",
-                                   "fontWeight": "600", "fontSize": "13px",
-                                   "transition": "opacity 0.2s"}),
+                            style={"background": "linear-gradient(135deg, #059669, #047857)",
+                                   "color": "#ffffff", "border": "1px solid rgba(52,211,153,0.35)",
+                                   "borderRadius": "10px", "padding": "10px 22px", "cursor": "pointer",
+                                   "fontWeight": "700", "fontSize": "13px",
+                                   "boxShadow": "0 6px 18px rgba(5,150,105,0.28)",
+                                   "transition": "all 0.2s"}),
                 html.Div(id="telegram-status",
                          style={"fontSize": "13px", "color": "#94a3b8",
                                 "padding": "6px 0"}),
-            ], style={"display": "flex", "gap": "10px", "alignItems": "center",
+            ], style={"display": "flex", "gap": "12px", "alignItems": "center",
                       "flexWrap": "wrap"}),
-        ], style={
-            "background": "rgba(15, 23, 42, 0.4)", "backdropFilter": "blur(16px)", "border": "1px solid rgba(255, 255, 255, 0.05)", "boxShadow": "0 20px 40px rgba(0,0,0,0.3)",
-            "borderRadius": "20px",
-            "padding": "32px",
-            "marginBottom": "24px",
-        }),
+        ], className="glass-panel responsive-panel", style={"padding": "24px", "marginBottom": "24px"}),
 
         # FOOTER
         html.Div([
             html.Div(
-                "Dashboard Hidrometeorologi Desa Petir © 2025 | Diperbarui otomatis setiap 30 detik",
-                style={"color": "#cbd5e1", "fontWeight": "500", "marginBottom": "6px"}
+                "Dashboard Hidrometeorologi Desa Petir © 2025–2026 · Diperbarui otomatis secara berkala",
+                style={"color": "#cbd5e1", "fontWeight": "600", "marginBottom": "6px"}
             ),
             html.Div(
                 "Sumber Data: BMKG · OpenWeatherMap · Open-Meteo · Tomorrow.io · NASA POWER · CHIRPS · InaRISK BNPB · BIG",
                 style={"color": "#64748b"}
             ),
         ], className="responsive-footer",
-           style={"textAlign": "center", "fontSize": "12px", "paddingBottom": "16px", "paddingTop": "8px",
-                  "borderTop": "1px solid rgba(255,255,255,0.05)", "marginTop": "8px"}
+           style={"textAlign": "center", "fontSize": "12px", "paddingBottom": "20px", "paddingTop": "16px",
+                  "borderTop": "1px solid rgba(148,163,184,0.1)", "marginTop": "4px"}
         ),
 
-    ], style={"maxWidth": "1600px", "margin": "0 auto", "padding": "16px 20px"}),
+    ], style={"maxWidth": "1600px", "margin": "0 auto", "padding": "20px 24px"}),
 
-], style={"background": "#020617", "minHeight": "100vh",
-          "fontFamily": "'Inter', sans-serif"})
+], style={
+    "background": (
+        "radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.11), transparent 38%), "
+        "radial-gradient(circle at 88% 12%, rgba(99, 102, 241, 0.09), transparent 38%), "
+        "radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.05), transparent 45%), "
+        "#020617"
+    ),
+    "minHeight": "100vh",
+    "fontFamily": "'Plus Jakarta Sans', 'Inter', sans-serif",
+})
 
 
 # ─── CALLBACKS ─────────────────────────────────────────────────────────────────
@@ -1625,18 +2036,18 @@ def update_clock(_):
         html.Span(
             now.strftime("%H:%M:%S"),
             style={
-                "fontSize":   "22px",
-                "fontWeight": "700",
-                "color":      "#38bdf8",
-                "fontFamily": "monospace",
-                "letterSpacing": "2px",
+                "fontSize":      "22px",
+                "fontWeight":    "700",
+                "color":         "#38bdf8",
+                "fontFamily":    "'JetBrains Mono', monospace",
+                "letterSpacing": "1.5px",
             }
         ),
         html.Span(
             " WIB",
-            style={"fontSize": "11px", "color": "#475569", "marginLeft": "4px"}
+            style={"fontSize": "11px", "color": "#64748b", "marginLeft": "5px", "fontWeight": "600"}
         ),
-    ], style={"lineHeight": "1"})
+    ], style={"lineHeight": "1.1"})
 
     # ── Hari & Tanggal ───────────────────────────────────────────────────
     hari_id = {
@@ -1658,9 +2069,9 @@ def update_clock(_):
     date_str = html.Div(
         f"📅 {hari}, {tanggal} {bulan} {tahun}",
         style={
-            "fontSize":  "12px",
-            "color":     "#64748b",
-            "marginTop": "3px",
+            "fontSize":  "11.5px",
+            "color":     "#94a3b8",
+            "marginTop": "4px",
         }
     )
 
@@ -1760,8 +2171,8 @@ def update_historical(view, year_range):
 
     DARK = dict(
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color="#94a3b8", size=10),
-        margin=dict(l=50, r=20, t=20, b=40),
+        font=dict(color="#94a3b8", size=10.5, family="Plus Jakarta Sans, sans-serif"),
+        margin=dict(l=50, r=20, t=28, b=40),
         hovermode="x unified",
     )
     fig = go.Figure()
@@ -1775,7 +2186,7 @@ def update_historical(view, year_range):
             text=[f"{v:.1f}" for v in m.values], textposition="outside",
             textfont=dict(size=9)))
         fig.update_layout(title="Rata-rata Curah Hujan Bulanan",
-                          yaxis=dict(title="mm/hari", showgrid=True, gridcolor="#1e293b"),
+                          yaxis=dict(title="mm/hari", showgrid=True, gridcolor="rgba(148,163,184,0.1)"),
                           xaxis=dict(showgrid=False), **DARK)
 
     elif view == "annual":
@@ -1783,7 +2194,7 @@ def update_historical(view, year_range):
         fig.add_trace(go.Bar(x=a.index, y=a.values.round(0),
             marker_color="#38bdf8", opacity=0.85, name="Total CH (mm/tahun)"))
         fig.update_layout(title="Total Curah Hujan Tahunan",
-                          yaxis=dict(title="mm/tahun", showgrid=True, gridcolor="#1e293b"),
+                          yaxis=dict(title="mm/tahun", showgrid=True, gridcolor="rgba(148,163,184,0.1)"),
                           xaxis=dict(showgrid=False), **DARK)
 
     elif view == "scatter":
@@ -1793,7 +2204,7 @@ def update_historical(view, year_range):
                 colorbar=dict(title="mm", thickness=12)),
             name="CH Harian (mm)"))
         fig.update_layout(title="Distribusi Harian Curah Hujan",
-                          yaxis=dict(title="CH (mm)", showgrid=True, gridcolor="#1e293b"),
+                          yaxis=dict(title="CH (mm)", showgrid=True, gridcolor="rgba(148,163,184,0.1)"),
                           xaxis=dict(title="Tanggal", showgrid=False), **DARK)
 
     elif view == "heatmap":
@@ -1815,7 +2226,7 @@ def update_historical(view, year_range):
             marker_color="#ef4444", opacity=0.85,
             name="Hari Ekstrem (≥50mm)"))
         fig.update_layout(title="Frekuensi Hari Hujan Ekstrem (≥50 mm/hari)",
-                          yaxis=dict(title="Jumlah Hari", showgrid=True, gridcolor="#1e293b"),
+                          yaxis=dict(title="Jumlah Hari", showgrid=True, gridcolor="rgba(148,163,184,0.1)"),
                           xaxis=dict(showgrid=False), **DARK)
 
     return fig
@@ -1841,17 +2252,20 @@ def update_stat_cards(year_range):
     cards = []
     for icon, label, value, color in stats:
         cards.append(html.Div([
-            html.Div([html.Span(icon, style={"fontSize":"18px"}),
-                      html.Span(f" {label}", style={"fontSize":"10px","color":"#94a3b8",
-                                "textTransform":"uppercase","marginLeft":"4px"})],
-                     style={"marginBottom":"6px"}),
+            html.Div([html.Span(icon, style={"fontSize":"16px"}),
+                      html.Span(f" {label}", style={"fontSize":"10.5px","color":"#94a3b8",
+                                "textTransform":"uppercase","letterSpacing":"0.04em","fontWeight":"600","marginLeft":"5px"})],
+                     style={"marginBottom":"8px","display":"flex","alignItems":"center"}),
             html.Div(value, style={"fontSize":"20px","fontWeight":"800",
-                                   "color":"#f1f5f9","letterSpacing":"-0.5px"}),
-        ], style={
-            "background":"linear-gradient(135deg,#1e293b,#0f172a)",
-            "border":f"1px solid {color}44","borderRadius":"10px",
-            "padding":"14px 18px","flex":"1","minWidth":"120px",
-            "boxShadow":f"0 2px 12px {color}22",
+                                   "color":"#f8fafc","letterSpacing":"-0.4px",
+                                   "fontFamily":"'JetBrains Mono', monospace"}),
+        ], className="stat-card-hover", style={
+            "background":"linear-gradient(145deg, rgba(15,23,42,0.78), rgba(9,14,28,0.88))",
+            "border":f"1px solid {color}33",
+            "borderTop":f"2px solid {color}",
+            "borderRadius":"14px",
+            "padding":"14px 18px","flex":"1","minWidth":"135px",
+            "boxShadow":f"0 8px 24px -8px {color}28",
         }))
     return cards
 
@@ -1886,9 +2300,10 @@ def update_fusion_panel(fused):
     badge_color = "#22c55e" if n_ok >= 3 else "#f59e0b" if n_ok == 2 else "#ef4444"
     badge = html.Span(
         f"✅ {n_ok}/4 Sumber Aktif",
-        style={"background": badge_color + "22", "color": badge_color,
-               "border": f"1px solid {badge_color}", "borderRadius": "6px",
-               "padding": "2px 10px", "fontSize": "11px", "fontWeight": "700"},
+        style={"background": badge_color + "1F", "color": badge_color,
+               "border": f"1px solid {badge_color}88", "borderRadius": "999px",
+               "padding": "4px 12px", "fontSize": "11.5px", "fontWeight": "700",
+               "display": "inline-flex", "alignItems": "center", "gap": "5px"},
     )
 
     # Breakdown bars
@@ -2005,10 +2420,10 @@ def update_forecast_bmkg(bmkg_data):
     """
     DARK = dict(
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color="#94a3b8", size=10),
-        margin=dict(l=40, r=20, t=20, b=55),
+        font=dict(color="#94a3b8", size=10.5, family="Plus Jakarta Sans, sans-serif"),
+        margin=dict(l=42, r=28, t=18, b=58),
         hovermode="x unified",
-        legend=dict(orientation="h", y=-0.45, font=dict(size=9)),
+        legend=dict(orientation="h", y=-0.42, font=dict(size=9.5)),
     )
 
     # Peta kode cuaca BMKG → estimasi CH (mm)
@@ -2141,7 +2556,7 @@ def update_forecast_bmkg(bmkg_data):
             ))
 
     fig.update_layout(
-        yaxis =dict(title="CH (mm)",    showgrid=True,  gridcolor="#1e293b",
+        yaxis =dict(title="CH (mm)",    showgrid=True,  gridcolor="rgba(148,163,184,0.1)",
                     rangemode="tozero"),
         yaxis2=dict(title="Suhu (°C)",  overlaying="y", side="right",
                     showgrid=False, range=[15, 40]),
@@ -2151,7 +2566,7 @@ def update_forecast_bmkg(bmkg_data):
         annotations=annotations + [dict(
             text=f"© Sumber: {sumber} – api.bmkg.go.id | Kode: 32.01.30.2005",
             xref="paper", yref="paper", x=0, y=-0.42,
-            showarrow=False, font=dict(size=8, color="#475569"),
+            showarrow=False, font=dict(size=8.5, color="#64748b"),
         )],
         **DARK,
     )
@@ -2186,22 +2601,22 @@ def update_soil_chart(_):
     fig = go.Figure()
     fig.add_trace(go.Scatter(x=times, y=sm0, name="0–1 cm",
                              line=dict(color="#38bdf8", width=2), fill="tozeroy",
-                             fillcolor="rgba(56,189,248,0.1)"))
+                             fillcolor="rgba(56,189,248,0.12)"))
     fig.add_trace(go.Scatter(x=times, y=sm1, name="1–3 cm",
-                             line=dict(color="#06b6d4", width=2)))
+                             line=dict(color="#10b981", width=2)))
     fig.add_trace(go.Scatter(x=times, y=sm3, name="3–9 cm",
-                             line=dict(color="#3b82f6", width=2)))
+                             line=dict(color="#6366f1", width=2)))
     # Garis batas jenuh
     fig.add_hline(y=0.40, line_dash="dash", line_color="#ef4444",
                   annotation_text="Jenuh", annotation_font_color="#ef4444", line_width=1)
     fig.update_layout(
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color="#94a3b8", size=10),
-        margin=dict(l=40, r=20, t=10, b=40),
+        font=dict(color="#94a3b8", size=10.5, family="Plus Jakarta Sans, sans-serif"),
+        margin=dict(l=42, r=18, t=12, b=42),
         xaxis=dict(showgrid=False, tickformat="%H:%M"),
-        yaxis=dict(title="m³/m³", showgrid=True, gridcolor="#1e293b",
+        yaxis=dict(title="m³/m³", showgrid=True, gridcolor="rgba(148,163,184,0.1)",
                    range=[0, 0.55]),
-        legend=dict(orientation="h", y=-0.3),
+        legend=dict(orientation="h", y=-0.28, font=dict(size=9.5)),
         hovermode="x unified",
     )
     return fig
@@ -2217,9 +2632,66 @@ def load_map_data(_):
         "loaded_at": datetime.now(WIB).strftime("%H:%M WIB"),
     }
 
+# ─── CALLBACK: GANTI BASEMAP PETA ─────────────────────────────────────────────
+BASEMAP_CONFIG = {
+    "btn-basemap-dark": {
+        "key": "dark",
+        "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "attribution": "© OpenStreetMap Contributors",
+        "wrapper_class": "map-wrapper map-dark-tiles",
+    },
+    "btn-basemap-sat": {
+        "key": "sat",
+        "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{x}/{y}",
+        "attribution": "© Esri, Maxar, Earthstar Geographics",
+        "wrapper_class": "map-wrapper",
+    },
+    "btn-basemap-topo": {
+        "key": "topo",
+        "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{x}/{y}",
+        "attribution": "© Esri, HERE, Garmin, OpenStreetMap",
+        "wrapper_class": "map-wrapper",
+    },
+    "btn-basemap-osm": {
+        "key": "osm",
+        "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "attribution": "© OpenStreetMap Contributors",
+        "wrapper_class": "map-wrapper",
+    },
+}
+
+@app.callback(
+    [Output("basemap-tile",     "url"),
+     Output("basemap-tile",     "attribution"),
+     Output("map-wrapper",      "className"),
+     Output("btn-basemap-dark", "style"),
+     Output("btn-basemap-sat",  "style"),
+     Output("btn-basemap-topo", "style"),
+     Output("btn-basemap-osm",  "style")],
+    [Input("btn-basemap-dark", "n_clicks"),
+     Input("btn-basemap-sat",  "n_clicks"),
+     Input("btn-basemap-topo", "n_clicks"),
+     Input("btn-basemap-osm",  "n_clicks")],
+    prevent_initial_call=True,
+)
+def switch_basemap(n_dark, n_sat, n_topo, n_osm):
+    ctx = callback_context
+    triggered = ctx.triggered[0]["prop_id"].split(".")[0] if ctx.triggered else "btn-basemap-dark"
+    cfg = BASEMAP_CONFIG.get(triggered, BASEMAP_CONFIG["btn-basemap-dark"])
+    return (
+        cfg["url"],
+        cfg["attribution"],
+        cfg["wrapper_class"],
+        _basemap_btn_style(triggered == "btn-basemap-dark"),
+        _basemap_btn_style(triggered == "btn-basemap-sat"),
+        _basemap_btn_style(triggered == "btn-basemap-topo"),
+        _basemap_btn_style(triggered == "btn-basemap-osm"),
+    )
+
 # ─── CALLBACK: RENDER BATAS DESA DI PETA ──────────────────────────────────────
 @app.callback(
-    Output("layer-batas-desa", "children"),
+    [Output("layer-batas-desa", "children"),
+     Output("btn-layer-desa",   "style")],
     Input("btn-layer-desa", "n_clicks"),
 )
 def render_batas_desa(n_desa):
@@ -2229,8 +2701,9 @@ def render_batas_desa(n_desa):
     Kode wilayah: 32.01.30.2005
     """
     show = (n_desa or 0) % 2 == 1
+    btn_style = _layer_btn_style("#f59e0b", show)
     if not show or not DESA_GEOJSON:
-        return []
+        return [], btn_style
 
     children = []
     for feature in DESA_GEOJSON.get("features", []):
@@ -2247,16 +2720,16 @@ def render_batas_desa(n_desa):
                 data=feature,
                 id="geojson-desa-petir",
                 style={
-                    "color":       "#f59e0b",
-                    "weight":      3,
+                    "color":       "#fbbf24",
+                    "weight":      2.5,
                     "fillColor":   "#f59e0b",
-                    "fillOpacity": 0.12,
-                    "dashArray":   "0",
+                    "fillOpacity": 0.08,
+                    "dashArray":   "6 4",
                 },
                 children=[
                     dl.Tooltip(html.Div([
                         html.B(f"📍 Desa {nama}",
-                               style={"color": "#f59e0b", "fontSize": "13px"}),
+                               style={"color": "#fbbf24", "fontSize": "13px"}),
                         html.Br(),
                         html.Span(f"Kec. {kec}, Kab. {kab}"),
                         html.Br(),
@@ -2271,7 +2744,7 @@ def render_batas_desa(n_desa):
                     ])),
                     dl.Popup(html.Div([
                         html.H4(f"📍 Desa {nama}",
-                                style={"margin": "0 0 8px", "color": "#f59e0b"}),
+                                style={"margin": "0 0 8px", "color": "#fbbf24"}),
                         html.Table([
                             html.Tr([html.Td("Kecamatan"), html.Td(f": {kec}")]),
                             html.Tr([html.Td("Kabupaten"), html.Td(f": {kab}")]),
@@ -2279,14 +2752,14 @@ def render_batas_desa(n_desa):
                             html.Tr([html.Td("Luas"),      html.Td(f": {luas:.2f} km²")]),
                             html.Tr([html.Td("Kode"),      html.Td(f": {kode}")]),
                         ], style={"fontSize": "12px", "borderSpacing": "4px"}),
-                        html.Hr(style={"margin": "8px 0"}),
+                        html.Hr(style={"margin": "8px 0", "borderColor": "rgba(148,163,184,0.2)"}),
                         html.Span("© BIG – Batas Wilayah Kel/Desa 10K (2017)",
                                   style={"fontSize": "10px", "color": "#94a3b8"}),
                     ], style={"minWidth": "200px"})),
                 ],
             )
         )
-    return children
+    return children, btn_style
 
 # ─── CALLBACK: RENDER LAYER KEMIRINGAN LERENG ────────────────────────────────
 SLOPE_COLORS = {
@@ -2294,7 +2767,7 @@ SLOPE_COLORS = {
     2: {"color": "#eab308", "label": "Landai (8–15%)",       "fill": "#eab308"},
     3: {"color": "#f97316", "label": "Agak Curam (15–25%)",  "fill": "#f97316"},
     4: {"color": "#ef4444", "label": "Curam (25–45%)",       "fill": "#ef4444"},
-    5: {"color": "#7f1d1d", "label": "Sangat Curam (>45%)",  "fill": "#7f1d1d"},
+    5: {"color": "#991b1b", "label": "Sangat Curam (>45%)",  "fill": "#991b1b"},
 }
 
 @app.callback(
@@ -2304,20 +2777,12 @@ SLOPE_COLORS = {
 )
 def toggle_slope(n):
     on = (n or 0) % 2 == 1
-    style = {
-        "background":   "#78716c33" if on else "#1e293b",
-        "color":        "#a8a29e"   if on else "#64748b",
-        "border":       f"1px solid {'#78716c' if on else '#334155'}",
-        "borderRadius": "6px", "padding": "3px 10px",
-        "cursor":       "pointer", "fontSize": "11px",
-        "fontWeight":   "600" if on else "400",
-    }
+    style = _layer_btn_style("#a8a29e", on)
 
     if not on or not SLOPE_GEOJSON:
         return [], style
 
     children = []
-    seen_codes = set()
 
     for feature in SLOPE_GEOJSON.get("features", []):
         props   = feature.get("properties", {})
@@ -2343,9 +2808,9 @@ def toggle_slope(n):
                 data=feature,
                 style={
                     "color":       cfg["color"],
-                    "weight":      1,
+                    "weight":      0.7,
                     "fillColor":   cfg["fill"],
-                    "fillOpacity": 0.45,
+                    "fillOpacity": 0.42,
                 },
                 children=[
                     dl.Tooltip(html.Div([
@@ -2355,7 +2820,7 @@ def toggle_slope(n):
                         html.Span(f"Kemiringan: {persen}",
                                   style={"fontSize": "11px"}),
                         html.Br(),
-                        html.Span(f"Klasifikasi: Puslittanak Bogor (2004)",
+                        html.Span("Klasifikasi: Puslittanak Bogor (2004)",
                                   style={"fontSize": "10px", "color": "#94a3b8"}),
                         html.Br(),
                         html.Span(f"Sumber: {source}",
@@ -2390,12 +2855,12 @@ ZONA_LONGSOR = [
     {"name": "Zona Longsor Tinggi – Lereng Barat Petir",
      "coords": [[-6.598, 106.705], [-6.605, 106.718], [-6.618, 106.712],
                 [-6.612, 106.700], [-6.598, 106.705]],
-     "risk": "Tinggi", "color": "#dc2626",
+     "risk": "Tinggi", "color": "#ef4444",
      "source": "BNPB InaRisk – Indeks Risiko Tanah Longsor"},
     {"name": "Zona Longsor Tinggi – Perbukitan Selatan",
      "coords": [[-6.625, 106.708], [-6.632, 106.722], [-6.640, 106.715],
                 [-6.633, 106.703], [-6.625, 106.708]],
-     "risk": "Tinggi", "color": "#dc2626",
+     "risk": "Tinggi", "color": "#ef4444",
      "source": "BNPB InaRisk – Indeks Risiko Tanah Longsor"},
     {"name": "Zona Longsor Sedang – Lereng Timur",
      "coords": [[-6.605, 106.722], [-6.610, 106.732], [-6.620, 106.728],
@@ -2408,12 +2873,12 @@ ZONA_BANJIR = [
     {"name": "Zona Banjir Tinggi – DAS Cianten",
      "coords": [[-6.608, 106.728], [-6.613, 106.742], [-6.622, 106.738],
                 [-6.617, 106.724], [-6.608, 106.728]],
-     "risk": "Tinggi", "color": "#1d4ed8",
+     "risk": "Tinggi", "color": "#2563eb",
      "source": "BNPB InaRisk – Indeks Risiko Banjir"},
     {"name": "Zona Banjir Sedang – Lembah Barat Daya",
      "coords": [[-6.618, 106.698], [-6.626, 106.710], [-6.632, 106.704],
                 [-6.624, 106.693], [-6.618, 106.698]],
-     "risk": "Sedang", "color": "#3b82f6",
+     "risk": "Sedang", "color": "#38bdf8",
      "source": "BNPB InaRisk – Indeks Risiko Banjir"},
 ]
 
@@ -2421,7 +2886,7 @@ ZONA_CUACA = [
     {"name": "Zona Cuaca Ekstrim – Dataran Tengah",
      "coords": [[-6.608, 106.710], [-6.614, 106.722], [-6.622, 106.718],
                 [-6.616, 106.706], [-6.608, 106.710]],
-     "risk": "Sedang", "color": "#7c3aed",
+     "risk": "Sedang", "color": "#8b5cf6",
      "source": "BNPB InaRisk – Indeks Risiko Cuaca Ekstrim"},
 ]
 
@@ -2436,18 +2901,24 @@ def _make_zone_layer(zones, visible=True):
                 positions=z["coords"],
                 color=z["color"],
                 fillColor=z["color"],
-                fillOpacity=0.35,
-                weight=2,
+                fillOpacity=0.20,
+                weight=1.8,
+                dashArray="5 4",
                 children=[
                     dl.Tooltip(html.Div([
-                        html.B(z["name"]),
+                        html.B(z["name"], style={"color": "#f8fafc", "fontSize": "12px"}),
                         html.Br(),
-                        html.Span(f"Risiko: {z['risk']}",
-                                  style={"color": z["color"], "fontWeight": "600"}),
+                        html.Span(f"Tingkat Risiko: {z['risk']}",
+                                  style={"color": z["color"], "fontWeight": "700", "fontSize": "11px"}),
                         html.Br(),
                         html.Span(z["source"],
                                   style={"fontSize": "10px", "color": "#94a3b8"}),
                     ])),
+                    dl.Popup(html.Div([
+                        html.H4(z["name"], style={"margin": "0 0 6px", "color": z["color"], "fontSize": "13px"}),
+                        html.Div(f"Tingkat Risiko: {z['risk']}", style={"fontSize": "11.5px", "fontWeight": "600", "marginBottom": "4px"}),
+                        html.Div(z["source"], style={"fontSize": "10.5px", "color": "#94a3b8"}),
+                    ], style={"minWidth": "190px"})),
                 ],
             )
         )
@@ -2460,15 +2931,7 @@ def _make_zone_layer(zones, visible=True):
 )
 def toggle_longsor(n):
     on = (n or 0) % 2 == 1
-    style = {
-        "background":   "#ef444433" if on else "#1e293b",
-        "color":        "#ef4444"   if on else "#64748b",
-        "border":       f"1px solid {'#ef4444' if on else '#334155'}",
-        "borderRadius": "6px", "padding": "3px 10px",
-        "cursor":       "pointer", "fontSize": "11px",
-        "fontWeight":   "600" if on else "400",
-    }
-    return _make_zone_layer(ZONA_LONGSOR, on), style
+    return _make_zone_layer(ZONA_LONGSOR, on), _layer_btn_style("#ef4444", on)
 
 @app.callback(
     [Output("layer-banjir",     "children"),
@@ -2477,15 +2940,7 @@ def toggle_longsor(n):
 )
 def toggle_banjir(n):
     on = (n or 0) % 2 == 1
-    style = {
-        "background":   "#3b82f633" if on else "#1e293b",
-        "color":        "#3b82f6"   if on else "#64748b",
-        "border":       f"1px solid {'#3b82f6' if on else '#334155'}",
-        "borderRadius": "6px", "padding": "3px 10px",
-        "cursor":       "pointer", "fontSize": "11px",
-        "fontWeight":   "600" if on else "400",
-    }
-    return _make_zone_layer(ZONA_BANJIR, on), style
+    return _make_zone_layer(ZONA_BANJIR, on), _layer_btn_style("#3b82f6", on)
 
 @app.callback(
     [Output("layer-cuaca-ekstrim",  "children"),
@@ -2494,15 +2949,7 @@ def toggle_banjir(n):
 )
 def toggle_cuaca(n):
     on = (n or 0) % 2 == 1
-    style = {
-        "background":   "#8b5cf633" if on else "#1e293b",
-        "color":        "#8b5cf6"   if on else "#64748b",
-        "border":       f"1px solid {'#8b5cf6' if on else '#334155'}",
-        "borderRadius": "6px", "padding": "3px 10px",
-        "cursor":       "pointer", "fontSize": "11px",
-        "fontWeight":   "600" if on else "400",
-    }
-    return _make_zone_layer(ZONA_CUACA, on), style
+    return _make_zone_layer(ZONA_CUACA, on), _layer_btn_style("#8b5cf6", on)
 
 
 @app.callback(
@@ -2688,24 +3135,26 @@ def update_micromet_stats(data, param, year_range):
     def card(icon, label, value, unit, color, sub=None):
         return html.Div([
             html.Div(f"{icon} {label}",
-                     style={"fontSize": "10px", "color": "#94a3b8",
-                            "textTransform": "uppercase", "marginBottom": "4px"}),
+                     style={"fontSize": "10.5px", "color": "#94a3b8",
+                            "textTransform": "uppercase", "letterSpacing": "0.04em",
+                            "fontWeight": "600", "marginBottom": "6px"}),
             html.Div([
                 html.Span(value, style={"fontSize": "20px", "fontWeight": "800",
-                                        "color": "#f1f5f9"}),
+                                        "color": "#f8fafc", "fontFamily": "'JetBrains Mono', monospace"}),
                 html.Span(f" {unit}", style={"fontSize": "11px", "color": "#64748b",
                                              "marginLeft": "3px"}),
             ]),
             html.Div(sub or f"© NASA POWER · {yr_label}",
-                     style={"fontSize": "9px", "color": "#475569", "marginTop": "4px"}),
-        ], style={
-            "background":   "linear-gradient(135deg, #1e293b, #0f172a)",
-            "border":       f"1px solid {color}44",
-            "borderRadius": "10px",
+                     style={"fontSize": "9.5px", "color": "#64748b", "marginTop": "5px"}),
+        ], className="stat-card-hover", style={
+            "background":   "linear-gradient(145deg, rgba(15, 23, 42, 0.78), rgba(9, 14, 28, 0.88))",
+            "border":       f"1px solid {color}33",
+            "borderTop":    f"2px solid {color}",
+            "borderRadius": "14px",
             "padding":      "14px 18px",
             "flex":         "1",
-            "minWidth":     "130px",
-            "boxShadow":    f"0 2px 12px {color}22",
+            "minWidth":     "135px",
+            "boxShadow":    f"0 8px 24px -8px {color}28",
         })
 
     # ── Statistik per parameter ──────────────────────────────────────────────
@@ -2916,37 +3365,36 @@ def update_health_panel(data):
             html.Div([
                 html.Span(cfg["icon"], style={"fontSize": "18px"}),
                 html.Span(dot, style={"color": color, "fontSize": "10px",
-                                      "marginLeft": "4px", "verticalAlign": "middle"}),
-            ], style={"marginBottom": "6px"}),
+                                      "marginLeft": "6px", "verticalAlign": "middle"}),
+            ], style={"marginBottom": "8px", "display": "flex", "alignItems": "center", "justifyContent": "space-between"}),
             # Nama API
             html.Div(cfg["label"],
-                     style={"fontSize": "11px", "fontWeight": "700",
-                            "color": "#f1f5f9", "marginBottom": "2px"}),
+                     style={"fontSize": "12px", "fontWeight": "700",
+                            "color": "#f8fafc", "marginBottom": "2px"}),
             # Deskripsi
             html.Div(cfg["desc"],
-                     style={"fontSize": "10px", "color": "#475569", "marginBottom": "6px"}),
-            # Status
-            html.Div(lbl[:25],
-                     style={"fontSize": "10px", "color": color,
-                            "fontWeight": "600", "marginBottom": "4px"}),
-            # Response time
-            html.Div(
-                f"{ms}ms" if ms > 0 else "-",
-                style={"fontSize": "10px", "color": ms_color,
-                       "fontWeight": "600" if ms > 0 else "400"},
-            ),
-        ], style={
-            "background":  "#0f172a",
-            "border":      f"1px solid {color}44",
-            "borderTop":   f"3px solid {color}",
-            "borderRadius":"10px",
-            "padding":     "12px",
-            "minWidth":    "110px",
-            "flex":        "1",
-            "boxShadow":   f"0 2px 8px {color}11",
+                     style={"fontSize": "10.5px", "color": "#64748b", "marginBottom": "8px"}),
+            # Status & Response time
+            html.Div([
+                html.Span(lbl[:24],
+                          style={"fontSize": "10.5px", "color": color, "fontWeight": "600"}),
+                html.Span(
+                    f"{ms}ms" if ms > 0 else "-",
+                    style={"fontSize": "10px", "color": ms_color,
+                           "fontFamily": "'JetBrains Mono', monospace",
+                           "fontWeight": "600" if ms > 0 else "400"},
+                ),
+            ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center", "gap": "6px"}),
+        ], className="stat-card-hover", style={
+            "background":  "rgba(15, 23, 42, 0.65)",
+            "border":      f"1px solid {color}33",
+            "borderTop":   f"2.5px solid {color}",
+            "borderRadius":"14px",
+            "padding":     "14px",
+            "boxShadow":   f"0 6px 20px -8px {color}22",
         }))
 
-    checked = f"🕐 Terakhir dicek: {summary.get('checked_at', '-')} | Update otomatis setiap 5 menit"
+    checked = f"🕐 Terakhir dicek: {summary.get('checked_at', '-')} · Update otomatis setiap 5 menit"
     return cards, badge, checked
 
 # ─── CALLBACK: UPDATE CAP STORE ───────────────────────────────────────────────
@@ -2982,21 +3430,22 @@ def update_cap_banner(cap_data):
     alerts  = cap_data.get("alerts",  [])
 
     if not active:
-        # Banner hijau kecil — tidak ada peringatan
+        # Banner hijau halus — tidak ada peringatan
         return html.Div([
             html.Div([
-                html.Span("✅ ", style={"fontSize": "14px"}),
+                html.Span("✅ ", style={"fontSize": "13px", "marginRight": "6px"}),
                 html.Span("Tidak ada peringatan aktif BMKG untuk Kecamatan Dramaga",
-                          style={"fontSize": "12px", "color": "#22c55e"}),
-                html.Span(" | ", style={"color": "#1e293b", "margin": "0 8px"}),
+                          style={"fontSize": "12px", "color": "#4ade80", "fontWeight": "600"}),
+                html.Span(" · ", style={"color": "#334155", "margin": "0 8px"}),
                 html.Span("© Sumber: BMKG – bmkg.go.id",
-                          style={"fontSize": "11px", "color": "#475569"}),
-            ], style={"display": "flex", "alignItems": "center", "flexWrap": "wrap"}),
+                          style={"fontSize": "11px", "color": "#64748b"}),
+            ], style={"display": "flex", "alignItems": "center", "flexWrap": "wrap",
+                      "maxWidth": "1600px", "margin": "0 auto"}),
         ], style={
-            "background": "#052e16",
-            "border":     "1px solid #22c55e33",
+            "background": "linear-gradient(90deg, rgba(5,46,22,0.85), rgba(6,35,24,0.65))",
+            "borderBottom": "1px solid rgba(34,197,94,0.2)",
             "borderLeft": "4px solid #22c55e",
-            "padding":    "8px 20px",
+            "padding":    "9px 24px",
             "marginBottom": "0",
         })
 
@@ -3324,10 +3773,12 @@ def update_risiko_display(data):
     # ── Badge level ────────────────────────────────────────────────────────
     badge = html.Div([
         html.Span(f"{emoji} {level}",
-                  style={"fontSize":"18px","fontWeight":"800","color":warna}),
-        html.Br(),
-        html.Span("Tingkat Risiko Longsor",
-                  style={"fontSize":"10px","color":"#64748b"}),
+                  style={"fontSize": "16px", "fontWeight": "800", "color": warna,
+                         "background": f"{warna}1F", "border": f"1px solid {warna}66",
+                         "borderRadius": "999px", "padding": "4px 16px",
+                         "display": "inline-block", "marginBottom": "6px"}),
+        html.Div("Tingkat Risiko Longsor",
+                 style={"fontSize": "11px", "color": "#64748b"}),
     ])
 
     # ── Bars kontribusi parameter ──────────────────────────────────────────
@@ -3347,18 +3798,21 @@ def update_risiko_display(data):
         clr  = "#ef4444" if pct >= 80 else "#f97316" if pct >= 50 else "#eab308" if pct >= 25 else "#22c55e"
         bars.append(html.Div([
             html.Div([
-                html.Span(label,  style={"fontSize":"10px","color":"#94a3b8","flex":"1"}),
+                html.Span(label,  style={"fontSize": "11px", "color": "#cbd5e1", "flex": "1"}),
                 html.Span(f"{val:.1f}/{bobot}",
-                          style={"fontSize":"10px","color":clr,"fontWeight":"700"}),
-            ], style={"display":"flex","justifyContent":"space-between","marginBottom":"3px"}),
+                          style={"fontSize": "11px", "color": clr, "fontWeight": "700",
+                                 "fontFamily": "'JetBrains Mono', monospace"}),
+            ], style={"display": "flex", "justifyContent": "space-between", "marginBottom": "4px"}),
             html.Div(html.Div(style={
                 "width":   f"{min(pct,100):.0f}%",
-                "height":  "6px",
-                "background": clr,
-                "borderRadius": "3px",
+                "height":  "7px",
+                "background": f"linear-gradient(90deg, {clr}bb, {clr})",
+                "borderRadius": "999px",
+                "boxShadow": f"0 0 8px {clr}55",
                 "transition": "width 0.5s ease",
-            }), style={"background":"#0f172a","borderRadius":"3px","height":"6px"}),
-        ], style={"marginBottom":"10px"}))
+            }), style={"background": "rgba(15,23,42,0.85)", "border": "1px solid rgba(148,163,184,0.1)",
+                       "borderRadius": "999px", "height": "9px", "padding": "0.5px"}),
+        ], style={"marginBottom": "10px"}))
 
     # ── Nilai input parameter ──────────────────────────────────────────────
     def _param_row(icon, label, val, unit, thr_w, thr_s, thr_a, invert=False):
@@ -3367,11 +3821,16 @@ def update_risiko_display(data):
         else:
             clr = "#ef4444" if val >= thr_a else "#f97316" if val >= thr_s else "#eab308" if val >= thr_w else "#22c55e"
         return html.Div([
-            html.Span(f"{icon} {label}: ",
-                      style={"fontSize":"10px","color":"#64748b","minWidth":"90px","display":"inline-block"}),
+            html.Span(f"{icon} {label}",
+                      style={"fontSize": "11px", "color": "#94a3b8"}),
             html.Span(f"{val:.1f} {unit}",
-                      style={"fontSize":"11px","fontWeight":"700","color":clr}),
-        ], style={"marginBottom":"6px","display":"flex","alignItems":"center"})
+                      style={"fontSize": "11.5px", "fontWeight": "700", "color": clr,
+                             "fontFamily": "'JetBrains Mono', monospace"}),
+        ], style={
+            "display": "flex", "justifyContent": "space-between", "alignItems": "center",
+            "background": "rgba(15, 23, 42, 0.55)", "border": "1px solid rgba(148,163,184,0.08)",
+            "borderRadius": "8px", "padding": "6px 10px", "marginBottom": "6px",
+        })
 
     params_div = html.Div([
         _param_row("🌧","CH Harian",    inp.get("ch_h",0),   "mm",      27, 29, 42),
@@ -3381,13 +3840,13 @@ def update_risiko_display(data):
         _param_row("🌱","Kelem. Tanah", inp.get("sm",0.30),  "m³/m³",   0.30,0.38,0.45),
         _param_row("🌿","ET₀",          inp.get("et0",3),   "mm/hr",   3.5,2.5,1.5, invert=True),
         _param_row("💨","Kec. Angin",   inp.get("ws",2),    "m/s",     3,  6,  9),
-        html.Hr(style={"borderColor":"#1e293b","margin":"8px 0"}),
         html.Div([
-            html.Span("🟢 Normal: <20  ",  style={"fontSize":"8px","color":"#22c55e"}),
-            html.Span("🟡 Waspada: 20–45  ",style={"fontSize":"8px","color":"#eab308"}),
-            html.Span("🟠 Siaga: 45–70  ",  style={"fontSize":"8px","color":"#f97316"}),
-            html.Span("🔴 Awas: >70",       style={"fontSize":"8px","color":"#ef4444"}),
-        ]),
+            html.Span("🟢 Normal <20",  style={"fontSize": "9.5px", "color": "#4ade80"}),
+            html.Span("🟡 Waspada 20–45",style={"fontSize": "9.5px", "color": "#facc15"}),
+            html.Span("🟠 Siaga 45–70",  style={"fontSize": "9.5px", "color": "#fb923c"}),
+            html.Span("🔴 Awas >70",       style={"fontSize": "9.5px", "color": "#f87171"}),
+        ], style={"display": "flex", "flexWrap": "wrap", "gap": "8px", "marginTop": "8px",
+                  "paddingTop": "8px", "borderTop": "1px solid rgba(148,163,184,0.1)"}),
     ])
 
     # Info sumber data
