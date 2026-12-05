@@ -3,6 +3,13 @@ Dashboard Pemantauan Cuaca & Hidrometeorologi - Desa Petir, Dramaga
 Fitur: Cuaca Real-time, Peta Rawan Bencana, Grafik Data, Tren Historis, Bot Telegram
 """
 
+# ─── LOAD .env FILE (untuk development lokal) ─────────────────────────────────
+try:
+    from dotenv import load_dotenv
+    load_dotenv()  # Baca file .env di root project
+except ImportError:
+    pass  # python-dotenv opsional; env vars bisa diset manual
+
 import dash
 from dash import dcc, html, Input, Output, State, callback_context
 import dash_leaflet as dl
@@ -702,39 +709,131 @@ def uv_status(val):
 
 # ─── TELEGRAM ──────────────────────────────────────────────────────────────────
 last_alert_level = {"level": None, "time": datetime(2000, 1, 1, tzinfo=WIB)}
+TG_SUBSCRIBERS_FILE = "data/telegram_subscribers.json"
+
+def _load_tg_subscribers() -> list[str]:
+    """Muat daftar chat_id dari .env (opsional) dan file subscriber lokal."""
+    ids = []
+    env_chat = os.getenv("TELEGRAM_CHAT_ID", TELEGRAM_CHAT_ID)
+    if env_chat and env_chat != "YOUR_TELEGRAM_CHAT_ID":
+        for cid in str(env_chat).split(","):
+            cid = cid.strip()
+            if cid and cid not in ids:
+                ids.append(cid)
+    try:
+        if os.path.exists(TG_SUBSCRIBERS_FILE):
+            with open(TG_SUBSCRIBERS_FILE, "r", encoding="utf-8") as f:
+                saved = json.load(f)
+                if isinstance(saved, list):
+                    for cid in saved:
+                        cid = str(cid).strip()
+                        if cid and cid not in ids:
+                            ids.append(cid)
+    except Exception as e:
+        print(f"⚠️  Gagal baca {TG_SUBSCRIBERS_FILE}: {e}")
+    return ids
+
+def _save_tg_subscriber(chat_id) -> None:
+    """Simpan chat_id baru ke daftar subscriber lokal."""
+    cid = str(chat_id).strip()
+    if not cid:
+        return
+    try:
+        os.makedirs("data", exist_ok=True)
+        saved = []
+        if os.path.exists(TG_SUBSCRIBERS_FILE):
+            with open(TG_SUBSCRIBERS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    saved = [str(x).strip() for x in data if str(x).strip()]
+        if cid not in saved:
+            saved.append(cid)
+            with open(TG_SUBSCRIBERS_FILE, "w", encoding="utf-8") as f:
+                json.dump(saved, f, indent=2)
+    except Exception as e:
+        print(f"⚠️  Gagal simpan subscriber {cid}: {e}")
+
+def _remove_tg_subscriber(chat_id) -> None:
+    """Hapus chat_id dari daftar subscriber lokal (/stop)."""
+    cid = str(chat_id).strip()
+    try:
+        if os.path.exists(TG_SUBSCRIBERS_FILE):
+            with open(TG_SUBSCRIBERS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, list):
+                saved = [str(x).strip() for x in data if str(x).strip() and str(x).strip() != cid]
+                with open(TG_SUBSCRIBERS_FILE, "w", encoding="utf-8") as f:
+                    json.dump(saved, f, indent=2)
+    except Exception as e:
+        print(f"⚠️  Gagal hapus subscriber {cid}: {e}")
+
+def _sync_tg_subscribers_from_updates(token: str) -> None:
+    """Auto-detect user/grup yang pernah /start atau chat ke bot tanpa perlu isi TELEGRAM_CHAT_ID."""
+    try:
+        resp = requests.get(
+            f"https://api.telegram.org/bot{token}/getUpdates",
+            params={"limit": 100, "timeout": 2},
+            timeout=6,
+        )
+        if resp.status_code != 200:
+            return  # Normal jika webhook aktif (HTTP 409)
+        data = resp.json()
+        if not data.get("ok"):
+            return
+        for upd in data.get("result", []):
+            msg = upd.get("message") or upd.get("my_chat_member") or {}
+            cid = msg.get("chat", {}).get("id")
+            txt = (msg.get("text") or "").strip().lower().split("@")[0]
+            if not cid:
+                continue
+            if txt == "/stop":
+                _remove_tg_subscriber(cid)
+            else:
+                _save_tg_subscriber(cid)
+    except Exception:
+        pass
 
 def send_telegram(message: str) -> bool:
-    """Kirim pesan ke Telegram. Return True jika berhasil."""
+    """Kirim pesan ke semua subscriber Telegram (tanpa wajib isi TELEGRAM_CHAT_ID)."""
     try:
-        token = TELEGRAM_BOT_TOKEN
-        chat  = TELEGRAM_CHAT_ID
+        token = os.getenv("TELEGRAM_BOT_TOKEN", TELEGRAM_BOT_TOKEN)
         if not token or token == "YOUR_TELEGRAM_BOT_TOKEN":
-            print("⚠️  TELEGRAM_BOT_TOKEN belum diisi di Render env vars!")
+            print("⚠️  TELEGRAM_BOT_TOKEN belum diisi!")
             return False
-        if not chat or chat == "YOUR_TELEGRAM_CHAT_ID":
-            print("⚠️  TELEGRAM_CHAT_ID belum diisi di Render env vars!")
+
+        # Sinkronkan user yang baru klik /start di bot
+        _sync_tg_subscribers_from_updates(token)
+        chat_ids = _load_tg_subscribers()
+        if not chat_ids:
+            print("⚠️  Belum ada penerima Telegram! Buka bot di Telegram dan klik /start terlebih dahulu.")
             return False
-        url  = f"https://api.telegram.org/bot{token}/sendMessage"
-        resp = requests.post(url, json={
-            "chat_id":    chat,
-            "text":       message,
-            "parse_mode": "HTML",
-        }, timeout=12)
-        if resp.status_code == 200:
-            print(f"✅ Telegram terkirim ({len(message)} chars)")
-            return True
-        else:
-            # Coba kirim ulang tanpa HTML jika error parse
-            resp2 = requests.post(url, json={
-                "chat_id": chat,
-                "text":    message.replace("<b>","").replace("</b>","")
-                                  .replace("<i>","").replace("</i>",""),
+
+        url = f"https://api.telegram.org/bot{token}/sendMessage"
+        sent_count = 0
+        for chat in chat_ids:
+            resp = requests.post(url, json={
+                "chat_id":    chat,
+                "text":       message,
+                "parse_mode": "HTML",
             }, timeout=12)
-            if resp2.status_code == 200:
-                print(f"✅ Telegram terkirim (plain text fallback)")
-                return True
-            print(f"❌ Telegram error {resp.status_code}: {resp.text[:200]}")
-            return False
+            if resp.status_code == 200:
+                sent_count += 1
+            else:
+                # Coba kirim ulang tanpa HTML jika error parse
+                resp2 = requests.post(url, json={
+                    "chat_id": chat,
+                    "text":    message.replace("<b>","").replace("</b>","")
+                                      .replace("<i>","").replace("</i>",""),
+                }, timeout=12)
+                if resp2.status_code == 200:
+                    sent_count += 1
+                else:
+                    print(f"❌ Telegram error ({chat}) {resp.status_code}: {resp.text[:200]}")
+
+        if sent_count > 0:
+            print(f"✅ Telegram terkirim ke {sent_count}/{len(chat_ids)} penerima ({len(message)} chars)")
+            return True
+        return False
     except Exception as e:
         print(f"❌ Telegram exception: {e}")
         return False
@@ -990,7 +1089,73 @@ app.index_string = '''
             50% { opacity: 0.45; transform: scale(0.85); }
         }
 
-        /* ── Dark Dash Dropdown & RangeSlider ─────────────── */
+        /* ── Dark Dash 4 + Legacy Dropdown & RangeSlider ──── */
+        :root {
+            --Dash-Fill-Inverse-Strong: #0f172a;
+            --Dash-Fill-Inverse-strong: #0f172a;
+            --Dash-Fill-Interactive-Weak: rgba(30, 41, 59, 0.9);
+            --Dash-Fill-Interactive-Strong: #38bdf8;
+            --Dash-Fill-Primary-Hover: rgba(56, 189, 248, 0.16);
+            --Dash-Fill-Primary-Active: rgba(56, 189, 248, 0.25);
+            --Dash-Stroke-Weak: rgba(148, 163, 184, 0.22);
+            --Dash-Stroke-Strong: rgba(56, 189, 248, 0.55);
+            --Dash-Text-Primary: #e2e8f0;
+            --Dash-Text-Strong: #f8fafc;
+            --Dash-Text-Weak: #94a3b8;
+            --Dash-Shading-Weak: rgba(15, 23, 42, 0.72);
+            --Dash-Shading-Strong: rgba(15, 23, 42, 0.96);
+        }
+        .dash-dropdown, .dash-dropdown-wrapper {
+            color: #f1f5f9 !important;
+        }
+        .dash-dropdown-trigger, .dash-dropdown {
+            background-color: rgba(15, 23, 42, 0.9) !important;
+            border: 1px solid rgba(148, 163, 184, 0.24) !important;
+            border-radius: 10px !important;
+            color: #e2e8f0 !important;
+        }
+        .dash-dropdown-value, .dash-dropdown-placeholder, .dash-dropdown-value-item {
+            color: #f1f5f9 !important;
+        }
+        .dash-dropdown-trigger-icon {
+            color: #94a3b8 !important;
+        }
+        .dash-dropdown-content, .dash-dropdown-options {
+            background-color: #0f172a !important;
+            border: 1px solid rgba(148, 163, 184, 0.28) !important;
+            border-radius: 10px !important;
+            color: #e2e8f0 !important;
+            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.7) !important;
+            z-index: 9999 !important;
+        }
+        .dash-dropdown-option {
+            background-color: transparent !important;
+            color: #cbd5e1 !important;
+        }
+        .dash-dropdown-option:hover, .dash-dropdown-option[data-highlighted], .dash-dropdown-option[aria-selected="true"] {
+            background-color: rgba(56, 189, 248, 0.16) !important;
+            color: #38bdf8 !important;
+        }
+        .dash-slider-mark {
+            color: #94a3b8 !important;
+            font-size: 11px !important;
+        }
+        .dash-slider-track {
+            background-color: rgba(51, 65, 85, 0.85) !important;
+        }
+        .dash-slider-range {
+            background: linear-gradient(90deg, #0ea5e9, #38bdf8) !important;
+        }
+        .dash-slider-thumb {
+            border-color: #38bdf8 !important;
+            background-color: #0f172a !important;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.6) !important;
+        }
+        .dash-range-slider-input {
+            background-color: rgba(15, 23, 42, 0.85) !important;
+            color: #e2e8f0 !important;
+            border-color: rgba(148, 163, 184, 0.25) !important;
+        }
         .Select-control {
             background-color: rgba(15, 23, 42, 0.85) !important;
             border: 1px solid rgba(148, 163, 184, 0.22) !important;
@@ -1033,8 +1198,8 @@ app.index_string = '''
         }
         .rc-slider-dot { background-color: #334155 !important; border-color: #475569 !important; }
         .rc-slider-dot-active { border-color: #38bdf8 !important; }
-        .rc-slider-mark-text { color: #64748b !important; font-size: 11px !important; }
-        .rc-slider-mark-text-active { color: #cbd5e1 !important; }
+        .rc-slider-mark-text { color: #94a3b8 !important; font-size: 11px !important; }
+        .rc-slider-mark-text-active { color: #e2e8f0 !important; }
 
         /* ── Leaflet Dark Map & Controls ───────────────────── */
         .map-wrapper {
@@ -1271,6 +1436,7 @@ app.layout = html.Div([
     # map layers pakai file lokal (tidak perlu store/interval)
     dcc.Interval(id="interval-health", interval=300_000, n_intervals=0),  # 5 menit
     dcc.Interval(id="interval-map",    interval=600_000, n_intervals=0),  # 10 menit
+    dcc.Store(id="store-map-layers"),
     dcc.Interval(id="interval-cap", interval=1_800_000, n_intervals=0),  # 30 menit
     dcc.Store(id="store-fused"),
 
@@ -2421,9 +2587,9 @@ def update_forecast_bmkg(bmkg_data):
     DARK = dict(
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         font=dict(color="#94a3b8", size=10.5, family="Plus Jakarta Sans, sans-serif"),
-        margin=dict(l=42, r=28, t=18, b=58),
+        margin=dict(l=42, r=28, t=30, b=58),
         hovermode="x unified",
-        legend=dict(orientation="h", y=-0.42, font=dict(size=9.5)),
+        legend=dict(orientation="h", y=-0.34, font=dict(size=9.5)),
     )
 
     # Peta kode cuaca BMKG → estimasi CH (mm)
@@ -2542,20 +2708,20 @@ def update_forecast_bmkg(bmkg_data):
             hovertemplate="<b>%{x}</b><br>RH: %{y:.0f}%<extra></extra>",
         ))
 
-    # ── Anotasi kondisi cuaca ────────────────────────────────────────
+    # ── Anotasi kondisi cuaca (di atas kolom agar tidak bertabrakan dengan label tanggal) ─
     annotations = []
     for i, (t, d) in enumerate(zip(times, descs)):
         if d:
             annotations.append(dict(
-                x=t, y=0, yref="y",
+                x=t, y=1.09, yref="paper",
                 text=d[:12] + ("…" if len(d) > 12 else ""),
                 showarrow=False,
-                font=dict(size=7, color="#475569"),
-                yanchor="top",
-                yshift=-18,
+                font=dict(size=8.5, color="#94a3b8"),
+                yanchor="bottom",
             ))
 
     fig.update_layout(
+        xaxis =dict(tickformat="%d %b", showgrid=False),
         yaxis =dict(title="CH (mm)",    showgrid=True,  gridcolor="rgba(148,163,184,0.1)",
                     rangemode="tozero"),
         yaxis2=dict(title="Suhu (°C)",  overlaying="y", side="right",
@@ -2565,7 +2731,7 @@ def update_forecast_bmkg(bmkg_data):
                     visible=False),
         annotations=annotations + [dict(
             text=f"© Sumber: {sumber} – api.bmkg.go.id | Kode: 32.01.30.2005",
-            xref="paper", yref="paper", x=0, y=-0.42,
+            xref="paper", yref="paper", x=0, y=-0.46,
             showarrow=False, font=dict(size=8.5, color="#64748b"),
         )],
         **DARK,
@@ -3376,15 +3542,16 @@ def update_health_panel(data):
                      style={"fontSize": "10.5px", "color": "#64748b", "marginBottom": "8px"}),
             # Status & Response time
             html.Div([
-                html.Span(lbl[:24],
-                          style={"fontSize": "10.5px", "color": color, "fontWeight": "600"}),
+                html.Span(lbl,
+                          style={"fontSize": "10px", "color": color, "fontWeight": "600",
+                                 "lineHeight": "1.3", "wordBreak": "break-word"}),
                 html.Span(
                     f"{ms}ms" if ms > 0 else "-",
-                    style={"fontSize": "10px", "color": ms_color,
+                    style={"fontSize": "10px", "color": ms_color, "flexShrink": "0",
                            "fontFamily": "'JetBrains Mono', monospace",
                            "fontWeight": "600" if ms > 0 else "400"},
                 ),
-            ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center", "gap": "6px"}),
+            ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "flex-start", "gap": "6px"}),
         ], className="stat-card-hover", style={
             "background":  "rgba(15, 23, 42, 0.65)",
             "border":      f"1px solid {color}33",
@@ -3499,10 +3666,6 @@ def update_cap_banner(cap_data):
 # ─── SERVER EXPORT (wajib untuk Gunicorn / Render.com) ────────────────────────
 server = app.server   # <── baris ini yang dibaca Gunicorn
 
-# ─── RUN ───────────────────────────────────────────────────────────────────────
-if __name__ == "__main__":
-    app.run(debug=False, host="0.0.0.0", port=8050)
-
 # ─── CALLBACK: TELEGRAM MANUAL & TES KONEKSI ─────────────────────────────────
 @app.callback(
     Output("telegram-status", "children"),
@@ -3526,9 +3689,9 @@ def handle_telegram_buttons(n_send, n_test, msg_text):
             f"Bot terhubung dan siap mengirim notifikasi."
         )
         if ok:
-            return html.Span("✅ Koneksi OK! Pesan tes terkirim.",
+            return html.Span("✅ Koneksi OK! Pesan tes terkirim ke semua penerima.",
                              style={"color":"#22c55e","fontWeight":"600"})
-        return html.Span("❌ Gagal! Cek TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID di Render.",
+        return html.Span("❌ Gagal! Pastikan TELEGRAM_BOT_TOKEN benar & sudah klik /start di bot Telegram.",
                          style={"color":"#ef4444","fontWeight":"600"})
 
     if triggered_id == "btn-send-telegram":
@@ -4130,6 +4293,11 @@ def _tg_get_weather():
 def _handle_tg_command(chat_id, text):
     """Handle Telegram commands — data sama dengan yang tampil di dashboard."""
     text = text.strip().lower().split("@")[0]
+    if text == "/stop":
+        _remove_tg_subscriber(chat_id)
+        _tg_send(chat_id, "🔕 Notifikasi otomatis dimatikan untuk chat ini. Ketik /start kapan saja untuk mengaktifkan kembali.")
+        return
+    _save_tg_subscriber(chat_id)
     if text in ("/start", "/help"):
         _tg_send(chat_id,
             "🌧️ <b>Bot Informasi Cuaca – Desa Petir</b>\n\n"
@@ -4139,8 +4307,9 @@ def _handle_tg_command(chat_id, text):
             "/hujan   – Curah hujan hari ini\n"
             "/ekstrem – 5 event hujan terbesar\n"
             "/tren    – Tren 5 tahun terakhir\n"
+            "/stop    – Berhenti menerima notifikasi\n"
             "/help    – Tampilkan menu ini\n\n"
-            "🔔 Notifikasi otomatis setiap hari jam 07.00 WIB"
+            "🔔 Chat ini otomatis terdaftar untuk menerima notifikasi peringatan dini."
         )
     elif text == "/status":
         # Gunakan fused data — sama dengan dashboard
@@ -4273,3 +4442,8 @@ def telegram_webhook():
 @server.route("/ping")
 def ping():
     return "pong", 200
+
+# ─── RUN ───────────────────────────────────────────────────────────────────────
+if __name__ == "__main__":
+    app.run(debug=False, host="0.0.0.0", port=8050)
+

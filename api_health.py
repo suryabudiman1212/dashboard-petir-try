@@ -20,14 +20,25 @@ import time
 import requests
 from datetime import datetime, timezone, timedelta
 
+# ─── LOAD .env JIKA ADA (untuk development lokal) ─────────────────────────────
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 WIB = timezone(timedelta(hours=7))
 
 # ─── CONFIG ────────────────────────────────────────────────────────────────────
 LAT, LON = -6.6121, 106.7231
-OPENWEATHER_API_KEY = os.getenv("OPENWEATHER_API_KEY", "")
-TELEGRAM_BOT_TOKEN  = os.getenv("TELEGRAM_BOT_TOKEN",  "")
-SUPABASE_URL        = os.getenv("SUPABASE_URL",         "")
-SUPABASE_KEY        = os.getenv("SUPABASE_ANON_KEY",    "")
+
+# Dibaca dinamis setiap kali fungsi check dipanggil (bukan saat import)
+# agar nilai dari .env file selalu terbaca dengan benar
+def _get_openweather_key():  return os.getenv("OPENWEATHER_API_KEY", "")
+def _get_telegram_token():   return os.getenv("TELEGRAM_BOT_TOKEN",  "")
+def _get_supabase_url():     return os.getenv("SUPABASE_URL",         "")
+def _get_supabase_key():     return os.getenv("SUPABASE_ANON_KEY",    "")
+def _get_tomorrow_key():     return os.getenv("TOMORROW_API_KEY",     "")
 
 # ─── HELPER ────────────────────────────────────────────────────────────────────
 def _check(name, url, headers=None, timeout=8, method="GET",
@@ -80,10 +91,13 @@ def _skip(name, reason):
 
 # ─── CEK TIAP API ──────────────────────────────────────────────────────────────
 def check_openweathermap():
-    if not OPENWEATHER_API_KEY or OPENWEATHER_API_KEY == "YOUR_OPENWEATHER_API_KEY":
+    key = _get_openweather_key()
+    # Jika user memasukkan URL lengkap bukan key, skip
+    if not key or key in ("YOUR_OPENWEATHER_API_KEY", "isi_api_key_openweathermap_disini",
+                          "GANTI_DENGAN_API_KEY_DARI_OPENWEATHERMAP") or key.startswith("http"):
         return _skip("OpenWeatherMap", "API Key belum diset")
     url = (f"https://api.openweathermap.org/data/2.5/weather"
-           f"?lat={LAT}&lon={LON}&appid={OPENWEATHER_API_KEY}&units=metric")
+           f"?lat={LAT}&lon={LON}&appid={key}&units=metric")
     return _check("OpenWeatherMap", url)
 
 def check_openmeteo():
@@ -110,43 +124,62 @@ def check_bmkg_cap():
         r["label"]  = "Online (Tidak ada peringatan aktif)"
     return r
 
+def _clean_supabase_url(surl):
+    """Strip /rest/v1/ suffix jika user memasukkan URL yang terlalu panjang."""
+    surl = surl.rstrip("/")
+    for suffix in ("/rest/v1", "/rest"):
+        if surl.endswith(suffix):
+            surl = surl[: -len(suffix)]
+    return surl.rstrip("/")
+
 def check_chirps():
     # Cek data CHIRPS via Supabase (data sudah tersimpan di DB lokal)
-    if not SUPABASE_URL or SUPABASE_URL == "YOUR_SUPABASE_URL":
+    surl = _clean_supabase_url(_get_supabase_url())
+    skey = _get_supabase_key()
+    if not surl or surl in ("YOUR_SUPABASE_URL", "https://xxxxxxxxxxx.supabase.co"):
         return _skip("NASA CHIRPS", "Supabase URL belum diset")
-    url = (f"{SUPABASE_URL}/rest/v1/rainfall_daily"
+    url = (f"{surl}/rest/v1/rainfall_daily"
            f"?select=date,rainfall_mm&order=date.desc&limit=1")
     headers = {
-        "apikey":        SUPABASE_KEY,
-        "Authorization": f"Bearer {SUPABASE_KEY}",
+        "apikey":        skey,
+        "Authorization": f"Bearer {skey}",
     }
     r = _check("NASA CHIRPS", url, timeout=10, headers=headers)
+    # 404 = tabel belum ada di Supabase (bukan error jaringan)
+    if r.get("status_code") == 404:
+        r["status"] = "unknown"
+        r["label"]  = "Tabel belum dibuat"
+    # 401 = key salah atau tabel belum ada dengan RLS
+    elif r.get("status_code") == 401:
+        r["status"] = "unknown"
+        r["label"]  = "Tabel belum dikonfigurasi"
     r["desc"] = "Data CH harian"
     return r
 
 def check_tomorrow():
     """Cek koneksi Tomorrow.io API."""
-    import os as _os
-    key = _os.getenv("TOMORROW_API_KEY", "")
-    if not key:
+    key = _get_tomorrow_key()
+    if not key or key in ("isi_api_key_tomorrow_disini",):
         return _skip("Tomorrow.io", "API key belum diset")
     url = f"https://api.tomorrow.io/v4/weather/realtime?location=-6.6121,106.7231&apikey={key}&units=metric"
     return _check("Tomorrow.io", url, timeout=10)
 
 def check_supabase():
-    if not SUPABASE_URL or SUPABASE_URL == "YOUR_SUPABASE_URL":
+    surl = _clean_supabase_url(_get_supabase_url())
+    skey = _get_supabase_key()
+    if not surl or surl in ("YOUR_SUPABASE_URL", "https://xxxxxxxxxxx.supabase.co"):
         return _skip("Supabase", "URL belum diset")
-    url = f"{SUPABASE_URL}/rest/v1/rainfall_daily?select=count&limit=1"
-    headers = {
-        "apikey":        SUPABASE_KEY,
-        "Authorization": f"Bearer {SUPABASE_KEY}",
-    }
-    return _check("Supabase", url, headers=headers)
+    # Gateway Supabase mewajibkan header apikey meskipun pada endpoint /auth/v1/health
+    health_url = f"{surl}/auth/v1/health"
+    headers = {"apikey": skey} if skey else None
+    r = _check("Supabase", health_url, headers=headers, expected_status=200, label_ok="Online", timeout=8)
+    return r
 
 def check_telegram():
-    if not TELEGRAM_BOT_TOKEN or TELEGRAM_BOT_TOKEN == "YOUR_TELEGRAM_BOT_TOKEN":
+    token = _get_telegram_token()
+    if not token or token in ("YOUR_TELEGRAM_BOT_TOKEN", "1234567890:ABCDEfghijklmnopqrstuvwxyz"):
         return _skip("Telegram Bot", "Token belum diset")
-    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/getMe"
+    url = f"https://api.telegram.org/bot{token}/getMe"
     return _check("Telegram Bot", url)
 
 # ─── CEK SEMUA SEKALIGUS ───────────────────────────────────────────────────────
